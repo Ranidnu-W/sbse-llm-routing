@@ -1,0 +1,13 @@
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# raw benchmark download (1.3 GB, get it with download_data.sh)
+data/raw/
+
+# our private working notes
+notes/
+
+.DS_Store

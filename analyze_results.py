@@ -1,0 +1,249 @@
+"""Makes the summary tables, statistical tests and plots from the CSVs in results/.
+
+Run run_experiments.py first. Writes results/summary.md and a few PNG plots.
+"""
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+import config
+from routing.data import load_problems, make_splits
+from routing.fitness import Reference, best_single_model
+from routing.policy import describe, make_thresholds, route
+from routing.stats import bootstrap_difference, compare
+
+GA_COLOR = "#2a78d6"
+RS_COLOR = "#eb6834"
+GRAY = "#6b6a63"
+METHODS = ["GA", "Random search"]
+COLORS = {"GA": GA_COLOR, "Random search": RS_COLOR}
+
+
+def out_path(name):
+    return os.path.join(config.RESULTS_DIR, name)
+
+
+def summary_table(runs):
+    lines = ["| Method | Best train fitness | Train fitness after 500 evals | Test cost (vs GPT-5) "
+             "| Test pass rate | Runs meeting test floor | Runtime per run (s) |",
+             "|---|---|---|---|---|---|---|"]
+    for method in METHODS:
+        r = runs[runs["method"] == method]
+        lines.append(
+            f"| {method} "
+            f"| {r['best_train_fitness'].median():.3f} ({r['best_train_fitness'].mean():.3f} ± {r['best_train_fitness'].std():.3f}) "
+            f"| {r['fitness_at_500'].median():.3f} "
+            f"| {r['test_cost_vs_best'].median():.3f} ({r['test_cost_vs_best'].mean():.3f} ± {r['test_cost_vs_best'].std():.3f}) "
+            f"| {r['test_pass_rate'].median():.3f} ({r['test_pass_rate'].mean():.3f} ± {r['test_pass_rate'].std():.3f}) "
+            f"| {int(r['test_meets_floor'].sum())}/{len(r)} "
+            f"| {r['runtime_s'].mean():.3f} |")
+    return "\n".join(lines)
+
+
+def stats_table(runs):
+    ga = runs[runs["method"] == "GA"]
+    rs = runs[runs["method"] == "Random search"]
+    measures = [
+        ("best_train_fitness", "Best train fitness (lower is better)"),
+        ("fitness_at_500", "Train fitness after 500 evals (lower is better)"),
+        ("val_fitness", "Validation fitness of picked router (lower is better)"),
+        ("test_cost_vs_best", "Test cost vs GPT-5 (lower is better)"),
+        ("test_pass_rate", "Test pass rate (higher is better)"),
+        ("test_fitness", "Test fitness (lower is better)"),
+    ]
+    lines = ["| Measure | GA median | RS median | p-value (Mann-Whitney U) | A12 (GA > RS) | Effect |",
+             "|---|---|---|---|---|---|"]
+    for column, label in measures:
+        result = compare(list(ga[column]), list(rs[column]))
+        lines.append(f"| {label} | {ga[column].median():.3f} | {rs[column].median():.3f} "
+                     f"| {result['p_value']:.4f} | {result['a12']:.2f} | {result['effect']} |")
+    return "\n".join(lines)
+
+
+def baseline_table(base):
+    lines = ["| Router | Train pass rate | Train cost (vs GPT-5) | Test pass rate | Test cost (vs GPT-5) | Meets test floor |",
+             "|---|---|---|---|---|---|"]
+    for method in base["method"].unique():
+        tr = base[(base["method"] == method) & (base["split"] == "train")].iloc[0]
+        te = base[(base["method"] == method) & (base["split"] == "test")].iloc[0]
+        if te["meets_floor"]:
+            meets = "yes"
+        else:
+            meets = "no"
+        lines.append(f"| {method} | {tr['pass_rate']:.3f} | {tr['cost_vs_best']:.3f} "
+                     f"| {te['pass_rate']:.3f} | {te['cost_vs_best']:.3f} | {meets} |")
+    return "\n".join(lines)
+
+
+def final_router_section(runs, test, thresholds):
+    """Takes the router with the best validation fitness from each method and compares them on test."""
+    lines = []
+    chosen = {}
+    for method in METHODS:
+        r = runs[runs["method"] == method].sort_values("val_fitness").iloc[0]
+        genes = np.array([int(g) for g in r["router_genes"].split()])
+        chosen[method] = genes
+        lines.append(f"{method} router (seed {int(r['seed'])}, validation fitness {r['val_fitness']:.3f}, "
+                     f"test pass rate {r['test_pass_rate']:.3f}, test cost {r['test_cost_vs_best']:.3f} of GPT-5)")
+        lines.append("```")
+        lines.append(describe(genes, thresholds))
+        lines.append("```")
+
+    rows = np.arange(test.n)
+    per_problem = {}
+    for method in METHODS:
+        choice = route(chosen[method], test.features, thresholds)
+        per_problem[method] = (test.costs[rows, choice], test.scores[rows, choice])
+    gpt5 = len(config.MODELS) - 1
+    per_problem["always GPT-5"] = (test.costs[:, gpt5], test.scores[:, gpt5])
+
+    lines.append("")
+    lines.append("Bootstrap (2000 resamples of the test problems), 95% intervals:")
+    lines.append("")
+    lines.append("| Comparison | Mean cost difference (USD per problem) | Pass rate difference |")
+    lines.append("|---|---|---|")
+    pairs = [("GA", "Random search"), ("GA", "always GPT-5"), ("Random search", "always GPT-5")]
+    for a, b in pairs:
+        cost_diff = bootstrap_difference(per_problem[a][0], per_problem[b][0])
+        pass_diff = bootstrap_difference(per_problem[a][1], per_problem[b][1])
+        lines.append(f"| {a} minus {b} | {cost_diff[0]:.5f} [{cost_diff[1]:.5f}, {cost_diff[2]:.5f}] "
+                     f"| {pass_diff[0]:+.3f} [{pass_diff[1]:+.3f}, {pass_diff[2]:+.3f}] |")
+    return "\n".join(lines)
+
+
+def plot_convergence(curves):
+    fig, ax = plt.subplots(figsize=(6.5, 4))
+    for method in METHODS:
+        c = curves[curves["method"] == method]
+        grouped = c.groupby("evaluation")["best_fitness"]
+        x = grouped.median().index
+        ax.plot(x, grouped.median().values, color=COLORS[method], linewidth=2, label=method + " (median)")
+        ax.fill_between(x, grouped.quantile(0.25).values, grouped.quantile(0.75).values,
+                        color=COLORS[method], alpha=0.2, linewidth=0)
+    ax.set_xlabel("Fitness evaluations")
+    ax.set_ylabel("Best training fitness so far (lower is better)")
+    ax.set_title("Search progress over 30 runs (shaded = middle 50% of runs)")
+    ax.set_ylim(0.5, 0.75)
+    ax.grid(alpha=0.3)
+    ax.legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(out_path("convergence.png"), dpi=150)
+    plt.close(fig)
+
+
+def non_dominated(points):
+    """Points (cost, pass_rate) that no other point beats on both."""
+    points = sorted(points, key=lambda p: (p[0], -p[1]))
+    front = []
+    best_pass = -1
+    for cost, pass_rate in points:
+        if pass_rate > best_pass:
+            front.append((cost, pass_rate))
+            best_pass = pass_rate
+    return front
+
+
+def plot_train_tradeoff(evals, base, train_ref):
+    fig, ax = plt.subplots(figsize=(6.5, 4.5))
+    for method in METHODS:
+        e = evals[evals["method"] == method]
+        ax.scatter(e["cost"] / train_ref.cost, e["pass_rate"], s=8, alpha=0.25,
+                   color=COLORS[method], label=method + " (all routers tried, seed 1)")
+        front = non_dominated(list(zip(e["cost"] / train_ref.cost, e["pass_rate"])))
+        ax.plot([p[0] for p in front], [p[1] for p in front], color=COLORS[method], linewidth=2, drawstyle="steps-post")
+
+    tr = base[base["split"] == "train"]
+    # where to put each label so they don't overlap
+    label_offsets = {"always DeepSeek-V3": (6, -4), "always DeepSeek-R1": (-20, -16),
+                     "always GPT-5": (6, -4), "length rule": (6, -12), "oracle (not deployable)": (6, -4)}
+    for name in label_offsets:
+        row = tr[tr["method"] == name].iloc[0]
+        ax.scatter(row["cost_vs_best"], row["pass_rate"], s=50, marker="D", color="#222222", zorder=5)
+        ax.annotate(name, (row["cost_vs_best"], row["pass_rate"]), textcoords="offset points",
+                    xytext=label_offsets[name], fontsize=8, color="#222222")
+
+    ax.axhline(train_ref.floor, color=GRAY, linestyle="--", linewidth=1)
+    ax.annotate("pass rate floor (GPT-5 minus 5 points)", (0.02, train_ref.floor), textcoords="offset points",
+                xytext=(0, 4), fontsize=8, color=GRAY)
+    ax.set_xlabel("Mean cost per problem (1.0 = always GPT-5)")
+    ax.set_ylabel("Pass rate on training problems")
+    ax.set_title("Cost vs pass rate of routers (lines = non-dominated)")
+    ax.set_xlim(-0.03, 1.15)
+    ax.grid(alpha=0.3)
+    ax.legend(frameon=False, fontsize=8, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(out_path("train_tradeoff.png"), dpi=150)
+    plt.close(fig)
+
+
+def plot_test_results(runs, test_ref):
+    fig, axes = plt.subplots(1, 2, figsize=(8, 4))
+    columns = [("test_cost_vs_best", "Test cost (1.0 = always GPT-5)"), ("test_pass_rate", "Test pass rate")]
+    for ax, (column, label) in zip(axes, columns):
+        data = [runs[runs["method"] == m][column].values for m in METHODS]
+        box = ax.boxplot(data, patch_artist=True, widths=0.5)
+        ax.set_xticks([1, 2])
+        ax.set_xticklabels(METHODS)
+        for patch, method in zip(box["boxes"], METHODS):
+            patch.set_facecolor(COLORS[method])
+            patch.set_alpha(0.5)
+        for median in box["medians"]:
+            median.set_color("#222222")
+        ax.set_title(label)
+        ax.grid(alpha=0.3, axis="y")
+    axes[1].axhline(test_ref.floor, color=GRAY, linestyle="--", linewidth=1)
+    axes[1].annotate("floor", (0.55, test_ref.floor), textcoords="offset points", xytext=(0, 3),
+                     fontsize=8, color=GRAY)
+    fig.suptitle("Routers picked on validation, measured on the test set (30 runs each)")
+    fig.tight_layout()
+    fig.savefig(out_path("test_results.png"), dpi=150)
+    plt.close(fig)
+
+
+def main():
+    runs = pd.read_csv(out_path("runs.csv"))
+    curves = pd.read_csv(out_path("curves.csv"))
+    base = pd.read_csv(out_path("baselines.csv"))
+    evals = pd.read_csv(out_path("seed1_all_evaluations.csv"))
+
+    df = load_problems()
+    train, val, test = make_splits(df)
+    best = best_single_model(train)
+    train_ref = Reference(train, best)
+    test_ref = Reference(test, best)
+    thresholds = make_thresholds(train.features)
+
+    text = []
+    text.append("# Results summary\n")
+    text.append("Made by analyze_results.py. Costs are shown relative to always using GPT-5 "
+                "(the best single model on the training set), so 0.6 means 40% cheaper.\n")
+    text.append(f"Training floor: {train_ref.floor:.3f}. Test floor: {test_ref.floor:.3f} "
+                f"(GPT-5 test pass rate {test_ref.pass_rate:.3f} minus 0.05).\n")
+    text.append("## Baselines\n")
+    text.append(baseline_table(base) + "\n")
+    text.append(f"## GA vs random search ({config.N_RUNS} runs each, "
+                f"{int(runs['n_evals'].iloc[0])} evaluations per run)\n")
+    text.append("Values are median (mean ± standard deviation).\n")
+    text.append(summary_table(runs) + "\n")
+    text.append("## Statistical tests\n")
+    text.append("A12 is the chance that a GA run has a higher value than a random search run. "
+                "For fitness and cost lower is better, so A12 below 0.5 favours the GA.\n")
+    text.append(stats_table(runs) + "\n")
+    text.append("## Final routers (best validation fitness out of all runs)\n")
+    text.append(final_router_section(runs, test, thresholds) + "\n")
+
+    with open(out_path("summary.md"), "w") as f:
+        f.write("\n".join(text))
+
+    plot_convergence(curves)
+    plot_train_tradeoff(evals, base, train_ref)
+    plot_test_results(runs, test_ref)
+    print("\n".join(text))
+
+
+if __name__ == "__main__":
+    main()
