@@ -1,7 +1,8 @@
 """The two search methods, a genetic algorithm (pymoo) and random search.
 
 Both search on the training set and both use the same fitness function and the
-same number of fitness evaluations, so the comparison is fair.
+same number of fitness evaluations, so the comparison is fair. Each run gives
+back the router with the best training fitness it found.
 """
 import time
 
@@ -64,17 +65,9 @@ def run_ga(train, thresholds, reference, seed):
     res = minimize(problem, algorithm, ("n_gen", config.N_GENERATIONS), seed=seed, verbose=False)
     runtime = time.time() - start
 
-    # final population sorted from best to worst training fitness
-    X = res.pop.get("X").astype(int)
-    F = res.pop.get("F")[:, 0]
-    order = np.argsort(F)
-    candidates = []
-    for i in order[:config.TOP_K]:
-        candidates.append(X[i])
-
     output = {}
-    output["candidates"] = candidates
-    output["best_train_fitness"] = float(F[order[0]])
+    output["best"] = res.X.astype(int)
+    output["best_train_fitness"] = float(res.F[0])
     output["curve"] = best_so_far(problem.log)
     output["log"] = problem.log
     output["n_evals"] = len(problem.log)
@@ -83,51 +76,28 @@ def run_ga(train, thresholds, reference, seed):
 
 
 def run_random_search(train, thresholds, reference, seed, n_evals):
-    """Draws n_evals random routers and keeps the best ones."""
+    """Draws n_evals random routers and keeps the best one."""
     rng = np.random.default_rng(seed)
     log = []
-    routers = []
-    fitness_values = []
+    best = None
+    best_fitness = float("inf")
 
     start = time.time()
     for k in range(n_evals):
         genes = random_router(rng)
         result = evaluate_router(genes, train, thresholds, reference)
         log.append(result)
-        routers.append(genes)
-        fitness_values.append(result["fitness"])
+        if result["fitness"] < best_fitness:
+            best_fitness = result["fitness"]
+            best = genes
     runtime = time.time() - start
 
-    # best TOP_K different routers
-    order = np.argsort(fitness_values)
-    candidates = []
-    seen = set()
-    for i in order:
-        key = tuple(routers[i])
-        if key in seen:
-            continue
-        seen.add(key)
-        candidates.append(routers[i])
-        if len(candidates) == config.TOP_K:
-            break
-
     output = {}
-    output["candidates"] = candidates
-    output["best_train_fitness"] = float(fitness_values[order[0]])
+    output["best"] = best
+    output["best_train_fitness"] = float(best_fitness)
     output["curve"] = best_so_far(log)
     output["log"] = log
     output["n_evals"] = n_evals
     output["runtime"] = runtime
     return output
 
-
-def pick_on_validation(candidates, val, thresholds, val_reference):
-    """Out of the candidates from a search run, returns the one with the best validation fitness."""
-    best_genes = None
-    best_fitness = float("inf")
-    for genes in candidates:
-        result = evaluate_router(genes, val, thresholds, val_reference)
-        if result["fitness"] < best_fitness:
-            best_fitness = result["fitness"]
-            best_genes = genes
-    return best_genes

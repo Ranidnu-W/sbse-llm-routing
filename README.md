@@ -37,13 +37,15 @@ floor   = pass_rate(GPT-5) - 0.05
 
 The best single model (GPT-5) is picked on the training set only.
 
+During the search the floor is raised by a small safety margin (0.025, so the search aims for 2.5 points above the real floor). Without it the best router of a run sits right at the floor on the training set and falls under it on new problems about half the time. The margin is picked with 5-fold cross validation on the training set (`tune_margin.py`). All results are reported against the real floor.
+
 ### Operators
 
 We use one-point crossover that cuts the rule list in the middle, and a mutation that changes one part of one rule. We use [pymoo](https://pymoo.org/)'s GA (tournament selection, elitist survival) with our own sampling, crossover and mutation. Population is 50 for 40 generations (2,000 evaluations). Random search gets the same 2,000 evaluations.
 
 ### Experiment
 
-We run 30 seeds per method. From each run, the router with the best validation fitness (out of the top 50) is kept and measured on the test set. We compare the methods with the Mann-Whitney U test and the Vargha-Delaney A12 effect size, and we use a bootstrap over test problems for the final routers. Baselines are always V3 / R1 / GPT-5, random routing, a hand-written length rule and an oracle (best possible, not usable in practice).
+We run 30 seeds per method, once without the margin and once with it. The best router of each run (by training fitness) is measured on the validation and test sets. The validation set is only used as a check, nothing is tuned on it, and the test set is only used for the final numbers. We compare the methods with the Mann-Whitney U test and the Vargha-Delaney A12 effect size, and we use a bootstrap over test problems for the final routers. Baselines are always V3 / R1 / GPT-5, random routing, a hand-written length rule and an oracle (best possible, not usable in practice).
 
 ## Running it
 
@@ -55,7 +57,8 @@ pip install -r requirements.txt
 ./download_data.sh          # only needed to rebuild problems.csv (1.3 GB download)
 python prepare_data.py      # makes data/processed/problems.csv from the raw files
 
-python run_experiments.py   # baselines, 30 GA runs and 30 random search runs (takes a few seconds)
+python tune_margin.py       # picks the safety margin with cross validation (about 1.5 minutes)
+python run_experiments.py   # baselines, then 30 GA and 30 random search runs with and without the margin
 python analyze_results.py   # tables, tests and plots in results/
 pytest                      # unit tests
 ```
@@ -67,6 +70,7 @@ pytest                      # unit tests
 ```
 config.py            all settings (models, features, fitness, GA budget, seeds)
 prepare_data.py      builds the processed table from the raw benchmark files
+tune_margin.py       picks the safety margin for the floor (cross validation on train)
 run_experiments.py   runs everything and saves CSVs to results/
 analyze_results.py   summary tables, statistics and plots
 routing/
@@ -83,4 +87,10 @@ results/             experiment output (summary.md has the tables)
 
 ## Results so far
 
-See `results/summary.md` for the full tables. In short, the GA finds clearly better routers on the training set than random search (A12 = 0.15, large effect). Both cut cost by about 40% compared to always using GPT-5. But the GA's routers sit right at the pass rate floor on the training set, so on the test set they fall under it more often (10 of 30 GA runs meet the test floor vs 26 of 30 for random search). The oracle shows that much bigger savings are possible with these three models, so the limit is how much the simple prompt features can tell us about difficulty.
+See `results/summary.md` for the full tables.
+
+Without the margin, the GA finds clearly better routers on the training set than random search (A12 = 0.15, large effect), and both cut cost by about 40% compared to always using GPT-5. But those routers sit right at the floor, so on the test set most of them fall under it (9 of 30 GA runs and 5 of 30 random search runs meet the test floor).
+
+With the margin, 22 of 30 GA runs and 27 of 30 random search runs meet the test floor, and the cost saving goes down to about 27% (GA) and 23% (random search). The GA routers are cheaper on test (p = 0.006) but pass slightly fewer problems, and the difference in training fitness is no longer significant (p = 0.12). So the safe saving is smaller than it first looked.
+
+The oracle shows that much bigger savings are possible with these three models, so the limit is how much the simple prompt features can tell us about difficulty.

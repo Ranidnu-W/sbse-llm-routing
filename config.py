@@ -42,4 +42,12 @@ N_GENERATIONS = 40
 CROSSOVER_PROB = 0.9
 MUTATION_PROB = 1.0  # every child gets one small change to one rule
 N_RUNS = 30          # independent seeds per method
-TOP_K = 50           # candidates from each run that we check on the validation set
+
+# Safety margin. The search uses a floor that is a bit higher than the real one,
+# because routers found right at the floor on the training set often fall under
+# it on new problems. The margin is picked with cross validation on the training
+# set (tune_margin.py), and then set here by hand.
+MARGIN_CHOICES = [0.0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03]
+N_FOLDS = 5
+TUNING_SEEDS = list(range(1001, 1011))  # different from the seeds of the final runs
+SAFETY_MARGIN = 0.025

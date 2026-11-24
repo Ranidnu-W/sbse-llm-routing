@@ -15,14 +15,41 @@ Training floor: 0.814. Test floor: 0.817 (GPT-5 test pass rate 0.867 minus 0.05)
 | oracle (not deployable) | 0.907 | 0.337 | 0.910 | 0.401 | yes |
 | random routing | 0.778 | 0.531 | 0.780 | 0.539 | no |
 
-## GA vs random search (30 runs each, 2000 evaluations per run)
+## Safety margin
+
+Picked with 5-fold cross validation on the training set (10 seeds per fold, tune_margin.py). Each router is measured on the held out fold against the real floor. Lower fitness is better.
+
+| Margin | GA held out fitness | RS held out fitness | Both | GA meets floor | RS meets floor | GA cost | RS cost |
+|---|---|---|---|---|---|---|---|
+| 0.0 | 2.491 | 2.434 | 2.463 | 0.34 | 0.38 | 0.576 | 0.602 |
+| 0.005 | 2.334 | 1.743 | 2.039 | 0.32 | 0.40 | 0.581 | 0.617 |
+| 0.01 | 1.981 | 1.671 | 1.826 | 0.48 | 0.36 | 0.617 | 0.635 |
+| 0.015 | 1.417 | 1.253 | 1.335 | 0.54 | 0.62 | 0.657 | 0.671 |
+| 0.02 | 1.471 | 0.893 | 1.182 | 0.54 | 0.80 | 0.693 | 0.708 |
+| 0.025 | 1.007 | 1.035 | 1.021 | 0.68 | 0.66 | 0.744 | 0.762 |
+| 0.03 | 1.082 | 1.230 | 1.156 | 0.64 | 0.68 | 0.764 | 0.790 |
+
+Chosen margin: 0.025
+
+Before and after, final runs (30 seeds each, medians):
+
+| Margin | Method | Test cost (vs GPT-5) | Test pass rate | Runs meeting val floor | Runs meeting test floor |
+|---|---|---|---|---|---|
+| 0.0 | GA | 0.601 | 0.806 | 20/30 | 9/30 |
+| 0.0 | Random search | 0.615 | 0.801 | 27/30 | 5/30 |
+| 0.025 | GA | 0.734 | 0.829 | 30/30 | 22/30 |
+| 0.025 | Random search | 0.771 | 0.841 | 30/30 | 27/30 |
+
+## GA vs random search with the margin (30 runs each, 2000 evaluations per run)
+
+Best train fitness is the search fitness, so it uses the raised floor.
 
 Values are median (mean ± standard deviation).
 
-| Method | Best train fitness | Train fitness after 500 evals | Test cost (vs GPT-5) | Test pass rate | Runs meeting test floor | Runtime per run (s) |
-|---|---|---|---|---|---|---|
-| GA | 0.565 (0.566 ± 0.019) | 0.597 | 0.601 (0.602 ± 0.021) | 0.806 (0.812 ± 0.018) | 10/30 | 0.159 |
-| Random search | 0.589 (0.588 ± 0.010) | 0.597 | 0.613 (0.618 ± 0.033) | 0.832 (0.827 ± 0.014) | 26/30 | 0.088 |
+| Method | Best train fitness | Train fitness after 500 evals | Test cost (vs GPT-5) | Test pass rate | Runs meeting val floor | Runs meeting test floor | Runtime per run (s) |
+|---|---|---|---|---|---|---|---|
+| GA | 0.740 (0.744 ± 0.033) | 0.769 | 0.734 (0.739 ± 0.042) | 0.829 (0.829 ± 0.015) | 30/30 | 22/30 | 0.152 |
+| Random search | 0.752 (0.752 ± 0.017) | 0.787 | 0.771 (0.765 ± 0.045) | 0.841 (0.839 ± 0.016) | 30/30 | 27/30 | 0.088 |
 
 ## Statistical tests
 
@@ -30,29 +57,29 @@ A12 is the chance that a GA run has a higher value than a random search run. For
 
 | Measure | GA median | RS median | p-value (Mann-Whitney U) | A12 (GA > RS) | Effect |
 |---|---|---|---|---|---|
-| Best train fitness (lower is better) | 0.565 | 0.589 | 0.0000 | 0.15 | large |
-| Train fitness after 500 evals (lower is better) | 0.597 | 0.597 | 0.3327 | 0.43 | small |
-| Validation fitness of picked router (lower is better) | 0.604 | 0.591 | 0.0326 | 0.66 | medium |
-| Test cost vs GPT-5 (lower is better) | 0.601 | 0.613 | 0.0275 | 0.33 | medium |
-| Test pass rate (higher is better) | 0.806 | 0.832 | 0.0014 | 0.26 | large |
-| Test fitness (lower is better) | 1.759 | 0.619 | 0.0007 | 0.75 | large |
+| Best train fitness (lower is better) | 0.740 | 0.752 | 0.1188 | 0.38 | small |
+| Train fitness after 500 evals (lower is better) | 0.769 | 0.787 | 0.5153 | 0.45 | negligible |
+| Validation fitness (lower is better) | 0.750 | 0.779 | 0.1667 | 0.40 | small |
+| Test cost vs GPT-5 (lower is better) | 0.734 | 0.771 | 0.0061 | 0.29 | medium |
+| Test pass rate (higher is better) | 0.829 | 0.841 | 0.0076 | 0.30 | medium |
+| Test fitness (lower is better) | 0.762 | 0.776 | 0.4035 | 0.44 | small |
 
 ## Final routers (best validation fitness out of all runs)
 
-GA router (seed 17, validation fitness 0.545, test pass rate 0.820, test cost 0.580 of GPT-5)
+GA router (seed 4, validation fitness 0.676, test pass rate 0.839, test cost 0.732 of GPT-5)
 ```
 IF has_starter_code > 0.0 THEN GPT-5
-IF n_chars <= 1814.8 THEN DeepSeek-R1
-IF max_value_log10 <= 8.0 THEN DeepSeek-V3
-IF mentions_modulo <= 0.0 THEN DeepSeek-R1
-ELSE DeepSeek-V3
+IF max_value_log10 > 5.0 THEN DeepSeek-R1
+IF mentions_queries > 0.0 THEN DeepSeek-V3
+IF mentions_graph > 0.0 THEN DeepSeek-R1
+ELSE GPT-5
 ```
-Random search router (seed 11, validation fitness 0.549, test pass rate 0.782, test cost 0.527 of GPT-5)
+Random search router (seed 15, validation fitness 0.681, test pass rate 0.834, test cost 0.724 of GPT-5)
 ```
-IF n_chars > 2083.6 THEN DeepSeek-V3
-IF n_examples > 2.0 THEN DeepSeek-R1
-IF mentions_modulo <= 0.0 THEN GPT-5
-IF mentions_graph <= 0.0 THEN DeepSeek-V3
+IF max_value_log10 > 8.0 THEN DeepSeek-R1
+IF n_chars <= 760.4 THEN GPT-5
+IF mentions_modulo > 0.0 THEN GPT-5
+IF max_value_log10 <= 5.0 THEN GPT-5
 ELSE DeepSeek-R1
 ```
 
@@ -60,6 +87,6 @@ Bootstrap (2000 resamples of the test problems), 95% intervals:
 
 | Comparison | Mean cost difference (USD per problem) | Pass rate difference |
 |---|---|---|
-| GA minus Random search | 0.00284 [-0.00118, 0.00683] | +0.038 [+0.005, +0.071] |
-| GA minus always GPT-5 | -0.02235 [-0.03136, -0.01427] | -0.047 [-0.090, -0.009] |
-| Random search minus always GPT-5 | -0.02518 [-0.03443, -0.01668] | -0.085 [-0.133, -0.043] |
+| GA minus Random search | 0.00046 [-0.00103, 0.00213] | +0.005 [-0.009, +0.024] |
+| GA minus always GPT-5 | -0.01425 [-0.02192, -0.00721] | -0.028 [-0.057, +0.000] |
+| Random search minus always GPT-5 | -0.01470 [-0.02225, -0.00763] | -0.033 [-0.066, +0.000] |

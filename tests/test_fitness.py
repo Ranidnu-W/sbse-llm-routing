@@ -31,3 +31,10 @@ def test_fitness_without_and_with_penalty():
     # pass rate 0.75 is 0.20 under the floor
     expected = 0.1 / 2.0 + config.PENALTY * 0.20
     assert fitness_from_metrics(0.75, 0.1, ref) == pytest.approx(expected)
+
+
+def test_margin_raises_the_floor():
+    ref = Reference(SPLIT, 2, margin=0.02)
+    assert ref.floor == pytest.approx(0.97)
+    # pass rate 0.96 is fine for the real floor but 0.01 under the raised one
+    assert fitness_from_metrics(0.96, 1.0, ref) == pytest.approx(0.5 + config.PENALTY * 0.01)

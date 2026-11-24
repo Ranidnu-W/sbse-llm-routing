@@ -30,7 +30,7 @@ def test_ga_finds_the_best_router_on_a_toy_problem():
     thresholds[0][4] = 49.5
     ref = Reference(split, 2)
     out = run_ga(split, thresholds, ref, seed=1)
-    best = evaluate_router(out["candidates"][0], split, thresholds, ref)
+    best = evaluate_router(out["best"], split, thresholds, ref)
     assert best["pass_rate"] == 1.0
     assert best["cost"] == 1.05
 

@@ -62,6 +62,24 @@ def split_problems(groups, seed=config.SPLIT_SEED,
     return np.sort(train), np.sort(val), np.sort(test)
 
 
+def make_folds(groups, n_folds, seed):
+    """Gives every problem a fold number from 0 to n_folds - 1, for cross validation.
+
+    Stratified the same way as split_problems, so every fold has about the same
+    mix of easy and hard problems.
+    """
+    rng = np.random.default_rng(seed)
+    folds = np.zeros(len(groups), dtype=int)
+    count = 0  # keeps counting across groups so the folds end up the same size
+    for g in sorted(set(groups)):
+        rows = np.where(np.array(groups) == g)[0]
+        rows = rng.permutation(rows)
+        for row in rows:
+            folds[row] = count % n_folds
+            count += 1
+    return folds
+
+
 def outcome_pattern(df):
     """Label like "101" meaning model 0 passed, model 1 failed, model 2 passed."""
     labels = []

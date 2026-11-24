@@ -32,13 +32,16 @@ class Reference:
 
     The best model is chosen on the training set only. For the validation and
     test sets we keep the same model and just measure it on those problems.
+
+    margin raises the floor a bit. It is only used during the search (see
+    SAFETY_MARGIN in config.py). Results are always reported with margin 0.
     """
 
-    def __init__(self, split, best_model):
+    def __init__(self, split, best_model, margin=0.0):
         self.best_model = best_model
         self.pass_rate = split.scores[:, best_model].mean()
         self.cost = split.costs[:, best_model].mean()
-        self.floor = self.pass_rate - config.QUALITY_DROP
+        self.floor = self.pass_rate - config.QUALITY_DROP + margin
 
 
 def best_single_model(train_split):

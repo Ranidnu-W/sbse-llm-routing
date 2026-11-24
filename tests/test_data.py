@@ -1,6 +1,6 @@
 import numpy as np
 
-from routing.data import split_problems
+from routing.data import make_folds, split_problems
 
 
 def test_split_is_disjoint_complete_and_repeatable():
@@ -21,3 +21,15 @@ def test_split_keeps_group_proportions():
     labels = np.array(groups)
     assert (labels[train] == "111").sum() == 30
     assert (labels[test] == "111").sum() == 10
+
+
+def test_folds_cover_everything_and_are_balanced():
+    groups = ["111"] * 52 + ["011"] * 31 + ["000"] * 17
+    folds = make_folds(groups, 5, seed=0)
+    sizes = [int((folds == k).sum()) for k in range(5)]
+    assert sum(sizes) == 100
+    assert max(sizes) - min(sizes) <= 1
+    # every group is spread over the folds
+    labels = np.array(groups)
+    for k in range(5):
+        assert (labels[folds == k] == "111").sum() in (10, 11)

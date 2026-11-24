@@ -29,8 +29,8 @@ def out_path(name):
 
 def summary_table(runs):
     lines = ["| Method | Best train fitness | Train fitness after 500 evals | Test cost (vs GPT-5) "
-             "| Test pass rate | Runs meeting test floor | Runtime per run (s) |",
-             "|---|---|---|---|---|---|---|"]
+             "| Test pass rate | Runs meeting val floor | Runs meeting test floor | Runtime per run (s) |",
+             "|---|---|---|---|---|---|---|---|"]
     for method in METHODS:
         r = runs[runs["method"] == method]
         lines.append(
@@ -39,6 +39,7 @@ def summary_table(runs):
             f"| {r['fitness_at_500'].median():.3f} "
             f"| {r['test_cost_vs_best'].median():.3f} ({r['test_cost_vs_best'].mean():.3f} ± {r['test_cost_vs_best'].std():.3f}) "
             f"| {r['test_pass_rate'].median():.3f} ({r['test_pass_rate'].mean():.3f} ± {r['test_pass_rate'].std():.3f}) "
+            f"| {int(r['val_meets_floor'].sum())}/{len(r)} "
             f"| {int(r['test_meets_floor'].sum())}/{len(r)} "
             f"| {r['runtime_s'].mean():.3f} |")
     return "\n".join(lines)
@@ -50,7 +51,7 @@ def stats_table(runs):
     measures = [
         ("best_train_fitness", "Best train fitness (lower is better)"),
         ("fitness_at_500", "Train fitness after 500 evals (lower is better)"),
-        ("val_fitness", "Validation fitness of picked router (lower is better)"),
+        ("val_fitness", "Validation fitness (lower is better)"),
         ("test_cost_vs_best", "Test cost vs GPT-5 (lower is better)"),
         ("test_pass_rate", "Test pass rate (higher is better)"),
         ("test_fitness", "Test fitness (lower is better)"),
@@ -76,6 +77,37 @@ def baseline_table(base):
             meets = "no"
         lines.append(f"| {method} | {tr['pass_rate']:.3f} | {tr['cost_vs_best']:.3f} "
                      f"| {te['pass_rate']:.3f} | {te['cost_vs_best']:.3f} | {meets} |")
+    return "\n".join(lines)
+
+
+def margin_section(all_runs):
+    """Tables for the safety margin: the cross validation used to pick it, and before vs after."""
+    lines = []
+    cv = pd.read_csv(out_path("margin_tuning.csv"))
+    lines.append(f"Picked with {config.N_FOLDS}-fold cross validation on the training set "
+                 f"({len(config.TUNING_SEEDS)} seeds per fold, tune_margin.py). Each router is measured "
+                 "on the held out fold against the real floor. Lower fitness is better.\n")
+    lines.append("| Margin | GA held out fitness | RS held out fitness | Both | GA meets floor | RS meets floor | GA cost | RS cost |")
+    lines.append("|---|---|---|---|---|---|---|---|")
+    for margin in sorted(cv["margin"].unique()):
+        ga = cv[(cv["margin"] == margin) & (cv["method"] == "GA")]
+        rs = cv[(cv["margin"] == margin) & (cv["method"] == "Random search")]
+        both = cv[cv["margin"] == margin]
+        lines.append(f"| {margin} | {ga['fitness'].mean():.3f} | {rs['fitness'].mean():.3f} "
+                     f"| {both['fitness'].mean():.3f} | {ga['meets_floor'].mean():.2f} | {rs['meets_floor'].mean():.2f} "
+                     f"| {ga['cost_vs_best'].mean():.3f} | {rs['cost_vs_best'].mean():.3f} |")
+    lines.append("")
+    lines.append(f"Chosen margin: {config.SAFETY_MARGIN}\n")
+
+    lines.append(f"Before and after, final runs ({config.N_RUNS} seeds each, medians):\n")
+    lines.append("| Margin | Method | Test cost (vs GPT-5) | Test pass rate | Runs meeting val floor | Runs meeting test floor |")
+    lines.append("|---|---|---|---|---|---|")
+    for margin in [0.0, config.SAFETY_MARGIN]:
+        for method in METHODS:
+            r = all_runs[(all_runs["margin"] == margin) & (all_runs["method"] == method)]
+            lines.append(f"| {margin} | {method} | {r['test_cost_vs_best'].median():.3f} "
+                         f"| {r['test_pass_rate'].median():.3f} | {int(r['val_meets_floor'].sum())}/{len(r)} "
+                         f"| {int(r['test_meets_floor'].sum())}/{len(r)} |")
     return "\n".join(lines)
 
 
@@ -127,7 +159,7 @@ def plot_convergence(curves):
     ax.set_xlabel("Fitness evaluations")
     ax.set_ylabel("Best training fitness so far (lower is better)")
     ax.set_title("Search progress over 30 runs (shaded = middle 50% of runs)")
-    ax.set_ylim(0.5, 0.75)
+    ax.set_ylim(0.7, 0.9)
     ax.grid(alpha=0.3)
     ax.legend(frameon=False)
     fig.tight_layout()
@@ -168,7 +200,11 @@ def plot_train_tradeoff(evals, base, train_ref):
 
     ax.axhline(train_ref.floor, color=GRAY, linestyle="--", linewidth=1)
     ax.annotate("pass rate floor (GPT-5 minus 5 points)", (0.02, train_ref.floor), textcoords="offset points",
-                xytext=(0, 4), fontsize=8, color=GRAY)
+                xytext=(0, -10), fontsize=8, color=GRAY)
+    search_floor = train_ref.floor + config.SAFETY_MARGIN
+    ax.axhline(search_floor, color=GRAY, linestyle=":", linewidth=1)
+    ax.annotate(f"floor used by the search (+{config.SAFETY_MARGIN})", (0.02, search_floor),
+                textcoords="offset points", xytext=(0, 4), fontsize=8, color=GRAY)
     ax.set_xlabel("Mean cost per problem (1.0 = always GPT-5)")
     ax.set_ylabel("Pass rate on training problems")
     ax.set_title("Cost vs pass rate of routers (lines = non-dominated)")
@@ -180,32 +216,46 @@ def plot_train_tradeoff(evals, base, train_ref):
     plt.close(fig)
 
 
-def plot_test_results(runs, test_ref):
-    fig, axes = plt.subplots(1, 2, figsize=(8, 4))
+def plot_test_results(all_runs, test_ref):
+    fig, axes = plt.subplots(1, 2, figsize=(8.5, 4))
     columns = [("test_cost_vs_best", "Test cost (1.0 = always GPT-5)"), ("test_pass_rate", "Test pass rate")]
+    margins = [0.0, config.SAFETY_MARGIN]
     for ax, (column, label) in zip(axes, columns):
-        data = [runs[runs["method"] == m][column].values for m in METHODS]
-        box = ax.boxplot(data, patch_artist=True, widths=0.5)
-        ax.set_xticks([1, 2])
-        ax.set_xticklabels(METHODS)
-        for patch, method in zip(box["boxes"], METHODS):
-            patch.set_facecolor(COLORS[method])
+        data = []
+        positions = []
+        colors = []
+        for i in range(len(margins)):
+            for j in range(len(METHODS)):
+                r = all_runs[(all_runs["margin"] == margins[i]) & (all_runs["method"] == METHODS[j])]
+                data.append(r[column].values)
+                positions.append(i * 3 + j + 1)
+                colors.append(COLORS[METHODS[j]])
+        box = ax.boxplot(data, positions=positions, patch_artist=True, widths=0.7)
+        for patch, color in zip(box["boxes"], colors):
+            patch.set_facecolor(color)
             patch.set_alpha(0.5)
         for median in box["medians"]:
             median.set_color("#222222")
+        ax.set_xticks([1.5, 4.5])
+        ax.set_xticklabels(["no margin", f"margin {config.SAFETY_MARGIN}"])
         ax.set_title(label)
         ax.grid(alpha=0.3, axis="y")
     axes[1].axhline(test_ref.floor, color=GRAY, linestyle="--", linewidth=1)
-    axes[1].annotate("floor", (0.55, test_ref.floor), textcoords="offset points", xytext=(0, 3),
+    axes[1].annotate("floor", (2.6, test_ref.floor), textcoords="offset points", xytext=(0, 3),
                      fontsize=8, color=GRAY)
-    fig.suptitle("Routers picked on validation, measured on the test set (30 runs each)")
+    handles = []
+    for method in METHODS:
+        handles.append(plt.Rectangle((0, 0), 1, 1, color=COLORS[method], alpha=0.5))
+    axes[0].legend(handles, METHODS, frameon=False, fontsize=8)
+    fig.suptitle(f"Best router of each run measured on the test set ({config.N_RUNS} runs each)")
     fig.tight_layout()
     fig.savefig(out_path("test_results.png"), dpi=150)
     plt.close(fig)
 
 
 def main():
-    runs = pd.read_csv(out_path("runs.csv"))
+    all_runs = pd.read_csv(out_path("runs.csv"))
+    runs = all_runs[all_runs["margin"] == config.SAFETY_MARGIN]
     curves = pd.read_csv(out_path("curves.csv"))
     base = pd.read_csv(out_path("baselines.csv"))
     evals = pd.read_csv(out_path("seed1_all_evaluations.csv"))
@@ -225,8 +275,11 @@ def main():
                 f"(GPT-5 test pass rate {test_ref.pass_rate:.3f} minus 0.05).\n")
     text.append("## Baselines\n")
     text.append(baseline_table(base) + "\n")
-    text.append(f"## GA vs random search ({config.N_RUNS} runs each, "
+    text.append("## Safety margin\n")
+    text.append(margin_section(all_runs) + "\n")
+    text.append(f"## GA vs random search with the margin ({config.N_RUNS} runs each, "
                 f"{int(runs['n_evals'].iloc[0])} evaluations per run)\n")
+    text.append("Best train fitness is the search fitness, so it uses the raised floor.\n")
     text.append("Values are median (mean ± standard deviation).\n")
     text.append(summary_table(runs) + "\n")
     text.append("## Statistical tests\n")
@@ -241,7 +294,7 @@ def main():
 
     plot_convergence(curves)
     plot_train_tradeoff(evals, base, train_ref)
-    plot_test_results(runs, test_ref)
+    plot_test_results(all_runs, test_ref)
     print("\n".join(text))
 
 
