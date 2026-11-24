@@ -111,6 +111,39 @@ def margin_section(all_runs):
     return "\n".join(lines)
 
 
+def pareto_section(pareto, runs):
+    """NSGA-II vs random search (two objectives), from run_pareto.py."""
+    ns = pareto[pareto["method"] == "NSGA-II"]
+    rs = pareto[pareto["method"] == "Random search"]
+    lines = []
+    lines.append(f"Hypervolume reference point: cost {config.HV_REF_COST} of GPT-5, pass rate {config.HV_REF_PASS}. "
+                 "Higher hypervolume is better. The test hypervolume uses the same routers as the "
+                 "training front, measured on the test problems.\n")
+    lines.append("| Measure | NSGA-II median | RS median | p-value (Mann-Whitney U) | A12 (NSGA-II > RS) | Effect |")
+    lines.append("|---|---|---|---|---|---|")
+    measures = [
+        ("train_hv", "Train hypervolume (higher is better)", 4),
+        ("test_hv", "Test hypervolume (higher is better)", 4),
+        ("front_size", "Routers on the front", 1),
+        ("test_cost_vs_best", "Picked router: test cost vs GPT-5 (lower is better)", 3),
+        ("test_pass_rate", "Picked router: test pass rate (higher is better)", 3),
+        ("test_fitness", "Picked router: test fitness (lower is better)", 3),
+    ]
+    for column, label, digits in measures:
+        result = compare(list(ns[column]), list(rs[column]))
+        lines.append(f"| {label} | {ns[column].median():.{digits}f} | {rs[column].median():.{digits}f} "
+                     f"| {result['p_value']:.4f} | {result['a12']:.2f} | {result['effect']} |")
+    lines.append("")
+    ga = runs[runs["method"] == "GA"]
+    lines.append(f"The picked router is the cheapest one on the training front with a training pass rate of at "
+                 f"least the floor plus {config.SAFETY_MARGIN}. Runs where it meets the test floor: "
+                 f"NSGA-II {int(ns['test_meets_floor'].sum())}/{len(ns)}, random search "
+                 f"{int(rs['test_meets_floor'].sum())}/{len(rs)}, single objective GA "
+                 f"{int(ga['test_meets_floor'].sum())}/{len(ga)}. Median test cost of the single objective GA: "
+                 f"{ga['test_cost_vs_best'].median():.3f}.")
+    return "\n".join(lines)
+
+
 def final_router_section(runs, test, thresholds):
     """Takes the router with the best validation fitness from each method and compares them on test."""
     lines = []
@@ -253,6 +286,29 @@ def plot_test_results(all_runs, test_ref):
     plt.close(fig)
 
 
+def plot_pareto_fronts(fronts, base):
+    """Fronts of seed 1 on the training set and the same routers on the test set."""
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4), sharey=True)
+    colors = {"NSGA-II": GA_COLOR, "Random search": RS_COLOR}
+    for ax, split in zip(axes, ["train", "test"]):
+        for method in ["NSGA-II", "Random search"]:
+            f = fronts[fronts["method"] == method]
+            ax.scatter(f[split + "_cost_vs_best"], f[split + "_pass_rate"], s=14, color=colors[method],
+                       alpha=0.8, label=method)
+        b = base[(base["split"] == split) & (base["method"].isin(["always DeepSeek-V3", "always DeepSeek-R1", "always GPT-5"]))]
+        ax.scatter(b["cost_vs_best"], b["pass_rate"], s=50, marker="D", color="#222222", zorder=5,
+                   label="single models")
+        ax.set_xlabel("Mean cost per problem (1.0 = always GPT-5)")
+        ax.set_title(split.capitalize() + " problems")
+        ax.grid(alpha=0.3)
+    axes[0].set_ylabel("Pass rate")
+    axes[0].legend(frameon=False, fontsize=8, loc="lower right")
+    fig.suptitle("Pareto front of one run (seed 1), found on train and measured on test")
+    fig.tight_layout()
+    fig.savefig(out_path("pareto_fronts.png"), dpi=150)
+    plt.close(fig)
+
+
 def main():
     all_runs = pd.read_csv(out_path("runs.csv"))
     runs = all_runs[all_runs["margin"] == config.SAFETY_MARGIN]
@@ -286,6 +342,9 @@ def main():
     text.append("A12 is the chance that a GA run has a higher value than a random search run. "
                 "For fitness and cost lower is better, so A12 below 0.5 favours the GA.\n")
     text.append(stats_table(runs) + "\n")
+    pareto = pd.read_csv(out_path("pareto_runs.csv"))
+    text.append(f"## Two objectives: NSGA-II vs random search ({config.N_RUNS} runs each)\n")
+    text.append(pareto_section(pareto, runs) + "\n")
     text.append("## Final routers (best validation fitness out of all runs)\n")
     text.append(final_router_section(runs, test, thresholds) + "\n")
 
@@ -295,6 +354,7 @@ def main():
     plot_convergence(curves)
     plot_train_tradeoff(evals, base, train_ref)
     plot_test_results(all_runs, test_ref)
+    plot_pareto_fronts(pd.read_csv(out_path("pareto_fronts_seed1.csv")), base)
     print("\n".join(text))
 
 

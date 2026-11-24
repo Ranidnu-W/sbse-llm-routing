@@ -51,3 +51,10 @@ MARGIN_CHOICES = [0.0, 0.005, 0.01, 0.015, 0.02, 0.025, 0.03]
 N_FOLDS = 5
 TUNING_SEEDS = list(range(1001, 1011))  # different from the seeds of the final runs
 SAFETY_MARGIN = 0.025
+
+# Two objective version (NSGA-II). Objectives are cost relative to GPT-5 (lower
+# is better) and pass rate (higher is better), with no floor during the search.
+# Hypervolume is measured from this reference point (a router has to be cheaper
+# than 1.1 x GPT-5 and pass more than 60% of problems to count).
+HV_REF_COST = 1.1
+HV_REF_PASS = 0.6

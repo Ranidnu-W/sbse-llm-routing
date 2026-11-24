@@ -1,12 +1,14 @@
-"""The two search methods, a genetic algorithm (pymoo) and random search.
+"""The search methods: a genetic algorithm (pymoo), random search and NSGA-II (pymoo).
 
-Both search on the training set and both use the same fitness function and the
-same number of fitness evaluations, so the comparison is fair. Each run gives
-back the router with the best training fitness it found.
+All of them search on the training set with the same number of evaluations,
+so the comparisons are fair. The GA and random search use the fitness function
+and give back the router with the best training fitness. NSGA-II uses two
+objectives (cost and pass rate) instead, see run_nsga2.
 """
 import time
 
 import numpy as np
+from pymoo.algorithms.moo.nsga2 import NSGA2
 from pymoo.algorithms.soo.nonconvex.ga import GA
 from pymoo.core.problem import Problem
 from pymoo.optimize import minimize
@@ -39,6 +41,31 @@ class RoutingProblem(Problem):
             self.log.append(result)
             fitness_values.append(result["fitness"])
         out["F"] = np.array(fitness_values).reshape(-1, 1)
+
+
+class TwoObjectiveProblem(Problem):
+    """Same routers, but with two objectives instead of one fitness value.
+
+    Objective 1 is the cost relative to the best single model (minimize).
+    Objective 2 is minus the pass rate (pymoo minimizes, so this maximizes the
+    pass rate). There is no floor and no penalty here.
+    """
+
+    def __init__(self, split, thresholds, reference):
+        low, high = gene_bounds()
+        super().__init__(n_var=N_GENES, n_obj=2, xl=low, xu=high, vtype=int)
+        self.split = split
+        self.thresholds = thresholds
+        self.reference = reference
+        self.log = []
+
+    def _evaluate(self, X, out, *args, **kwargs):
+        objectives = []
+        for genes in X.astype(int):
+            result = evaluate_router(genes, self.split, self.thresholds, self.reference)
+            self.log.append(result)
+            objectives.append([result["cost"] / self.reference.cost, -result["pass_rate"]])
+        out["F"] = np.array(objectives)
 
 
 def best_so_far(log):
@@ -101,3 +128,29 @@ def run_random_search(train, thresholds, reference, seed, n_evals):
     output["runtime"] = runtime
     return output
 
+
+
+def run_nsga2(train, thresholds, reference, seed):
+    """NSGA-II with the same operators and budget as the GA.
+
+    Gives back the log of every router it evaluated. The Pareto front is taken
+    from the log (see routing/pareto.py), the same way as for random search.
+    """
+    problem = TwoObjectiveProblem(train, thresholds, reference)
+    algorithm = NSGA2(
+        pop_size=config.POP_SIZE,
+        sampling=RouterSampling(),
+        crossover=MiddleCrossover(prob=config.CROSSOVER_PROB),
+        mutation=OneRuleMutation(prob=config.MUTATION_PROB),
+        eliminate_duplicates=True,
+    )
+
+    start = time.time()
+    minimize(problem, algorithm, ("n_gen", config.N_GENERATIONS), seed=seed, verbose=False)
+    runtime = time.time() - start
+
+    output = {}
+    output["log"] = problem.log
+    output["n_evals"] = len(problem.log)
+    output["runtime"] = runtime
+    return output

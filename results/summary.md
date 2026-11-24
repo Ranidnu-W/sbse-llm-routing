@@ -48,8 +48,8 @@ Values are median (mean ± standard deviation).
 
 | Method | Best train fitness | Train fitness after 500 evals | Test cost (vs GPT-5) | Test pass rate | Runs meeting val floor | Runs meeting test floor | Runtime per run (s) |
 |---|---|---|---|---|---|---|---|
-| GA | 0.740 (0.744 ± 0.033) | 0.769 | 0.734 (0.739 ± 0.042) | 0.829 (0.829 ± 0.015) | 30/30 | 22/30 | 0.152 |
-| Random search | 0.752 (0.752 ± 0.017) | 0.787 | 0.771 (0.765 ± 0.045) | 0.841 (0.839 ± 0.016) | 30/30 | 27/30 | 0.088 |
+| GA | 0.740 (0.744 ± 0.033) | 0.769 | 0.734 (0.739 ± 0.042) | 0.829 (0.829 ± 0.015) | 30/30 | 22/30 | 0.150 |
+| Random search | 0.752 (0.752 ± 0.017) | 0.787 | 0.771 (0.765 ± 0.045) | 0.841 (0.839 ± 0.016) | 30/30 | 27/30 | 0.087 |
 
 ## Statistical tests
 
@@ -63,6 +63,21 @@ A12 is the chance that a GA run has a higher value than a random search run. For
 | Test cost vs GPT-5 (lower is better) | 0.734 | 0.771 | 0.0061 | 0.29 | medium |
 | Test pass rate (higher is better) | 0.829 | 0.841 | 0.0076 | 0.30 | medium |
 | Test fitness (lower is better) | 0.762 | 0.776 | 0.4035 | 0.44 | small |
+
+## Two objectives: NSGA-II vs random search (30 runs each)
+
+Hypervolume reference point: cost 1.1 of GPT-5, pass rate 0.6. Higher hypervolume is better. The test hypervolume uses the same routers as the training front, measured on the test problems.
+
+| Measure | NSGA-II median | RS median | p-value (Mann-Whitney U) | A12 (NSGA-II > RS) | Effect |
+|---|---|---|---|---|---|
+| Train hypervolume (higher is better) | 0.2162 | 0.2123 | 0.0000 | 1.00 | large |
+| Test hypervolume (higher is better) | 0.2050 | 0.2053 | 0.5201 | 0.45 | negligible |
+| Routers on the front | 71.0 | 61.5 | 0.0000 | 0.87 | large |
+| Picked router: test cost vs GPT-5 (lower is better) | 0.750 | 0.774 | 0.0237 | 0.33 | medium |
+| Picked router: test pass rate (higher is better) | 0.834 | 0.839 | 0.1670 | 0.40 | small |
+| Picked router: test fitness (lower is better) | 0.772 | 0.777 | 0.9411 | 0.49 | negligible |
+
+The picked router is the cheapest one on the training front with a training pass rate of at least the floor plus 0.025. Runs where it meets the test floor: NSGA-II 22/30, random search 27/30, single objective GA 22/30. Median test cost of the single objective GA: 0.734.
 
 ## Final routers (best validation fitness out of all runs)
 

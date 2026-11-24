@@ -63,10 +63,11 @@ def fitness_from_metrics(pass_rate, mean_cost, reference):
 
 
 def evaluate_router(genes, split, thresholds, reference):
-    """Returns a dict with pass rate, cost, violation and fitness of one router."""
+    """Returns a dict with the genes, pass rate, cost, violation and fitness of one router."""
     choice = route(genes, split.features, thresholds)
     pass_rate, mean_cost = evaluate_choices(choice, split)
     result = {}
+    result["genes"] = genes
     result["pass_rate"] = pass_rate
     result["cost"] = mean_cost
     result["violation"] = max(0.0, reference.floor - pass_rate)

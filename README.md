@@ -47,6 +47,10 @@ We use one-point crossover that cuts the rule list in the middle, and a mutation
 
 We run 30 seeds per method, once without the margin and once with it. The best router of each run (by training fitness) is measured on the validation and test sets. The validation set is only used as a check, nothing is tuned on it, and the test set is only used for the final numbers. We compare the methods with the Mann-Whitney U test and the Vargha-Delaney A12 effect size, and we use a bootstrap over test problems for the final routers. Baselines are always V3 / R1 / GPT-5, random routing, a hand-written length rule and an oracle (best possible, not usable in practice).
 
+### Two objectives (NSGA-II)
+
+We also treat cost and pass rate as two separate objectives and use pymoo's NSGA-II with the same operators and the same 2,000 evaluations. Here there is no floor during the search. Each run gives a Pareto front (the routers that nothing else beats on both cost and pass rate), and we compare NSGA-II and random search with the hypervolume of their fronts, on train and on test. To get one router to actually use, we take the cheapest router on the front whose training pass rate is at least the floor plus the safety margin.
+
 ## Running it
 
 ```bash
@@ -59,6 +63,7 @@ python prepare_data.py      # makes data/processed/problems.csv from the raw fil
 
 python tune_margin.py       # picks the safety margin with cross validation (about 1.5 minutes)
 python run_experiments.py   # baselines, then 30 GA and 30 random search runs with and without the margin
+python run_pareto.py        # 30 NSGA-II and 30 random search runs with two objectives
 python analyze_results.py   # tables, tests and plots in results/
 pytest                      # unit tests
 ```
@@ -71,14 +76,16 @@ pytest                      # unit tests
 config.py            all settings (models, features, fitness, GA budget, seeds)
 prepare_data.py      builds the processed table from the raw benchmark files
 tune_margin.py       picks the safety margin for the floor (cross validation on train)
-run_experiments.py   runs everything and saves CSVs to results/
+run_experiments.py   runs the main experiment and saves CSVs to results/
+run_pareto.py        two objective experiment (NSGA-II vs random search)
 analyze_results.py   summary tables, statistics and plots
 routing/
   features.py        prompt features
   policy.py          router representation and how it picks a model
   fitness.py         pass rate, cost and fitness
   operators.py       pymoo sampling, crossover and mutation for routers
-  search.py          GA (pymoo) and random search
+  search.py          GA and NSGA-II (pymoo) and random search
+  pareto.py          Pareto front and hypervolume
   baselines.py       fixed model, random, length rule, oracle
   stats.py           Mann-Whitney U, A12, bootstrap
 tests/               unit tests
@@ -92,5 +99,7 @@ See `results/summary.md` for the full tables.
 Without the margin, the GA finds clearly better routers on the training set than random search (A12 = 0.15, large effect), and both cut cost by about 40% compared to always using GPT-5. But those routers sit right at the floor, so on the test set most of them fall under it (9 of 30 GA runs and 5 of 30 random search runs meet the test floor).
 
 With the margin, 22 of 30 GA runs and 27 of 30 random search runs meet the test floor, and the cost saving goes down to about 27% (GA) and 23% (random search). The GA routers are cheaper on test (p = 0.006) but pass slightly fewer problems, and the difference in training fitness is no longer significant (p = 0.12). So the safe saving is smaller than it first looked.
+
+With two objectives, NSGA-II finds a better front than random search on the training set in all 30 runs (hypervolume, A12 = 1.0). On the test set the hypervolumes are the same (p = 0.52). The router picked from the NSGA-II front is a bit cheaper on test (0.750 vs 0.774 of GPT-5 cost, p = 0.02) with no significant difference in pass rate. So in both versions the search clearly wins on the problems it was trained on, but most of that advantage does not carry over to new problems.
 
 The oracle shows that much bigger savings are possible with these three models, so the limit is how much the simple prompt features can tell us about difficulty.
