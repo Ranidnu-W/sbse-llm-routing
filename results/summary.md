@@ -79,6 +79,18 @@ Hypervolume reference point: cost 1.1 of GPT-5, pass rate 0.6. Higher hypervolum
 
 The picked router is the cheapest one on the training front with a training pass rate of at least the floor plus 0.025. Runs where it meets the test floor: NSGA-II 22/30, random search 27/30, single objective GA 22/30. Median test cost of the single objective GA: 0.734.
 
+## Feature ablation (30 runs each)
+
+Same GA (with the margin) and NSGA-II, but the router can only use some features. The shuffled control has all 7 features mixed up between problems. The p-value and A12 compare the test hypervolume with the all 7 features setting.
+
+| Features | GA test cost (vs GPT-5) | GA test pass rate | GA runs meeting test floor | NSGA-II train hypervolume | NSGA-II test hypervolume | p-value | A12 |
+|---|---|---|---|---|---|---|---|
+| no features | 1.000 | 0.867 | 30/30 | 0.1527 | 0.1464 | 0.0000 | 0.00 |
+| length only | 0.768 | 0.848 | 27/30 | 0.2081 | 0.1961 | 0.0000 | 0.13 |
+| length + biggest number | 0.754 | 0.839 | 26/30 | 0.2129 | 0.1976 | 0.0000 | 0.16 |
+| all 7 features | 0.734 | 0.829 | 22/30 | 0.2162 | 0.2050 | - | - |
+| all 7, shuffled (control) | 0.816 | 0.820 | 22/30 | 0.2143 | 0.1912 | 0.0000 | 0.04 |
+
 ## Final routers (best validation fitness out of all runs)
 
 GA router (seed 4, validation fitness 0.676, test pass rate 0.839, test cost 0.732 of GPT-5)

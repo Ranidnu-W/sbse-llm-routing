@@ -144,6 +144,31 @@ def pareto_section(pareto, runs):
     return "\n".join(lines)
 
 
+def ablation_section(ablation):
+    """Feature ablation table, from run_ablation.py."""
+    lines = []
+    lines.append("Same GA (with the margin) and NSGA-II, but the router can only use some features. "
+                 "The shuffled control has all 7 features mixed up between problems. "
+                 "The p-value and A12 compare the test hypervolume with the all 7 features setting.\n")
+    lines.append("| Features | GA test cost (vs GPT-5) | GA test pass rate | GA runs meeting test floor "
+                 "| NSGA-II train hypervolume | NSGA-II test hypervolume | p-value | A12 |")
+    lines.append("|---|---|---|---|---|---|---|---|")
+    full = ablation[ablation["features"] == "all 7 features"]
+    for name in ablation["features"].unique():
+        a = ablation[ablation["features"] == name]
+        if name == "all 7 features":
+            p_text = "-"
+            a12_text = "-"
+        else:
+            result = compare(list(a["nsga_test_hv"]), list(full["nsga_test_hv"]))
+            p_text = f"{result['p_value']:.4f}"
+            a12_text = f"{result['a12']:.2f}"
+        lines.append(f"| {name} | {a['ga_test_cost_vs_best'].median():.3f} | {a['ga_test_pass_rate'].median():.3f} "
+                     f"| {int(a['ga_test_meets_floor'].sum())}/{len(a)} | {a['nsga_train_hv'].median():.4f} "
+                     f"| {a['nsga_test_hv'].median():.4f} | {p_text} | {a12_text} |")
+    return "\n".join(lines)
+
+
 def final_router_section(runs, test, thresholds):
     """Takes the router with the best validation fitness from each method and compares them on test."""
     lines = []
@@ -345,6 +370,8 @@ def main():
     pareto = pd.read_csv(out_path("pareto_runs.csv"))
     text.append(f"## Two objectives: NSGA-II vs random search ({config.N_RUNS} runs each)\n")
     text.append(pareto_section(pareto, runs) + "\n")
+    text.append(f"## Feature ablation ({config.N_RUNS} runs each)\n")
+    text.append(ablation_section(pd.read_csv(out_path("ablation.csv"))) + "\n")
     text.append("## Final routers (best validation fitness out of all runs)\n")
     text.append(final_router_section(runs, test, thresholds) + "\n")
 

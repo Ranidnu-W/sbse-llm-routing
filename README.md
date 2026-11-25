@@ -51,6 +51,10 @@ We run 30 seeds per method, once without the margin and once with it. The best r
 
 We also treat cost and pass rate as two separate objectives and use pymoo's NSGA-II with the same operators and the same 2,000 evaluations. Here there is no floor during the search. Each run gives a Pareto front (the routers that nothing else beats on both cost and pass rate), and we compare NSGA-II and random search with the hypervolume of their fronts, on train and on test. To get one router to actually use, we take the cheapest router on the front whose training pass rate is at least the floor plus the safety margin.
 
+### Feature ablation
+
+To see how much the prompt features matter, we rerun the GA and NSGA-II while only letting the router see some of the features (the others are set to 0 for every problem). As a control we also shuffle all 7 features between problems, so they look real but say nothing about the problem.
+
 ## Running it
 
 ```bash
@@ -64,6 +68,7 @@ python prepare_data.py      # makes data/processed/problems.csv from the raw fil
 python tune_margin.py       # picks the safety margin with cross validation (about 1.5 minutes)
 python run_experiments.py   # baselines, then 30 GA and 30 random search runs with and without the margin
 python run_pareto.py        # 30 NSGA-II and 30 random search runs with two objectives
+python run_ablation.py      # GA and NSGA-II with fewer features and with shuffled features
 python analyze_results.py   # tables, tests and plots in results/
 pytest                      # unit tests
 ```
@@ -78,6 +83,7 @@ prepare_data.py      builds the processed table from the raw benchmark files
 tune_margin.py       picks the safety margin for the floor (cross validation on train)
 run_experiments.py   runs the main experiment and saves CSVs to results/
 run_pareto.py        two objective experiment (NSGA-II vs random search)
+run_ablation.py      feature ablation
 analyze_results.py   summary tables, statistics and plots
 routing/
   features.py        prompt features
@@ -101,5 +107,7 @@ Without the margin, the GA finds clearly better routers on the training set than
 With the margin, 22 of 30 GA runs and 27 of 30 random search runs meet the test floor, and the cost saving goes down to about 27% (GA) and 23% (random search). The GA routers are cheaper on test (p = 0.006) but pass slightly fewer problems, and the difference in training fitness is no longer significant (p = 0.12). So the safe saving is smaller than it first looked.
 
 With two objectives, NSGA-II finds a better front than random search on the training set in all 30 runs (hypervolume, A12 = 1.0). On the test set the hypervolumes are the same (p = 0.52). The router picked from the NSGA-II front is a bit cheaper on test (0.750 vs 0.774 of GPT-5 cost, p = 0.02) with no significant difference in pass rate. So in both versions the search clearly wins on the problems it was trained on, but most of that advantage does not carry over to new problems.
+
+The ablation shows the features do help: the test hypervolume goes up with more features (no features 0.146, length only 0.196, length and biggest number 0.198, all 7 features 0.205), and every smaller set is significantly worse than all 7. With shuffled features the training hypervolume is almost as good as with the real ones (0.214 vs 0.216), but the test hypervolume is the lowest of all the settings that can mix models (0.191). That is the search fitting noise in the training problems, which is the same overfitting we saw with the floor.
 
 The oracle shows that much bigger savings are possible with these three models, so the limit is how much the simple prompt features can tell us about difficulty.
