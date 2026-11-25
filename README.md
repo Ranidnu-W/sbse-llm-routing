@@ -71,6 +71,8 @@ python run_pareto.py        # 30 NSGA-II and 30 random search runs with two obje
 python run_ablation.py      # GA and NSGA-II with fewer features and with shuffled features
 python analyze_results.py   # tables, tests and plots in results/
 pytest                      # unit tests
+
+python route_prompt.py problem.txt   # demo: which model would the final router pick for this problem?
 ```
 
 `data/processed/problems.csv` is already in the repo, so you can skip the download.
@@ -84,6 +86,7 @@ tune_margin.py       picks the safety margin for the floor (cross validation on 
 run_experiments.py   runs the main experiment and saves CSVs to results/
 run_pareto.py        two objective experiment (NSGA-II vs random search)
 run_ablation.py      feature ablation
+route_prompt.py      demo that routes a new problem with the final router
 analyze_results.py   summary tables, statistics and plots
 routing/
   features.py        prompt features
