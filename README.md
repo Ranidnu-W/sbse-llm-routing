@@ -37,7 +37,7 @@ floor   = pass_rate(GPT-5) - 0.05
 
 The best single model (GPT-5) is picked on the training set only.
 
-During the search the floor is raised by a small safety margin (0.025, so the search aims for 2.5 points above the real floor). Without it the best router of a run sits right at the floor on the training set and falls under it on new problems about half the time. The margin is picked with 5-fold cross validation on the training set (`tune_margin.py`). All results are reported against the real floor.
+During the search the floor is raised by a small safety margin (0.025, so the search aims for 2.5 points above the real floor). Without it the best router of a run sits right at the floor on the training set and falls under it on new problems most of the time (in cross validation only about a third stayed above it). The margin is picked with 5-fold cross validation on the training set (`tune_margin.py`). All results are reported against the real floor.
 
 ### Operators
 
@@ -45,11 +45,11 @@ We use one-point crossover that cuts the rule list in the middle, and a mutation
 
 ### Experiment
 
-We run 30 seeds per method, once without the margin and once with it. The best router of each run (by training fitness) is measured on the validation and test sets. The validation set is only used as a check, nothing is tuned on it, and the test set is only used for the final numbers. We compare the methods with the Mann-Whitney U test and the Vargha-Delaney A12 effect size, and we use a bootstrap over test problems for the final routers. Baselines are always V3 / R1 / GPT-5, random routing, a hand-written length rule and an oracle (best possible, not usable in practice).
+We run 30 seeds per method, once without the margin and once with it. The best router of each run (by training fitness) is measured on the validation and test sets. The validation set is only used as a check and to choose the one final router shown in `results/summary.md` (the best of the 30 GA runs on validation). The test set is only used for the final numbers. We compare the methods with the Mann-Whitney U test and the Vargha-Delaney A12 effect size, and we use a bootstrap over test problems for the final routers. Baselines are always V3 / R1 / GPT-5, random routing, a hand-written length rule and an oracle (best possible, not usable in practice).
 
 ### Two objectives (NSGA-II)
 
-We also treat cost and pass rate as two separate objectives and use pymoo's NSGA-II with the same operators and the same 2,000 evaluations. Here there is no floor during the search. Each run gives a Pareto front (the routers that nothing else beats on both cost and pass rate), and we compare NSGA-II and random search with the hypervolume of their fronts, on train and on test. To get one router to actually use, we take the cheapest router on the front whose training pass rate is at least the floor plus the safety margin.
+We also treat cost and pass rate as two separate objectives and use pymoo's NSGA-II with the same operators and the same 2,000 evaluations. Here there is no floor during the search. Each run gives a Pareto front (the routers that nothing else beats on both cost and pass rate), and we compare NSGA-II and random search with the hypervolume of their fronts, on train and on test. To get one router to actually use, we take the router on the front with the best training fitness, using the same fitness function as the GA (with the safety margin).
 
 ### Feature ablation
 
@@ -109,7 +109,7 @@ Without the margin, the GA finds clearly better routers on the training set than
 
 With the margin, 22 of 30 GA runs and 27 of 30 random search runs meet the test floor, and the cost saving goes down to about 27% (GA) and 23% (random search). The GA routers are cheaper on test (p = 0.006) but pass slightly fewer problems, and the difference in training fitness is no longer significant (p = 0.12). So the safe saving is smaller than it first looked.
 
-With two objectives, NSGA-II finds a better front than random search on the training set in all 30 runs (hypervolume, A12 = 1.0). On the test set the hypervolumes are the same (p = 0.52). The router picked from the NSGA-II front is a bit cheaper on test (0.750 vs 0.774 of GPT-5 cost, p = 0.02) with no significant difference in pass rate. So in both versions the search clearly wins on the problems it was trained on, but most of that advantage does not carry over to new problems.
+With two objectives, NSGA-II finds a better front than random search on the training set in all 30 runs (hypervolume, A12 = 1.0). On the test set the hypervolumes are the same (p = 0.52). The routers picked from the fronts (using the same fitness function as the GA) are not significantly different on test either (cost 0.753 vs 0.771 of GPT-5, p = 0.23). So in both versions the search clearly wins on the problems it was trained on, but most of that advantage does not carry over to new problems.
 
 The ablation shows the features do help: the test hypervolume goes up with more features (no features 0.146, length only 0.196, length and biggest number 0.198, all 7 features 0.205), and every smaller set is significantly worse than all 7. With shuffled features the training hypervolume is almost as good as with the real ones (0.214 vs 0.216), but the test hypervolume is the lowest of all the settings that can mix models (0.191). That is the search fitting noise in the training problems, which is the same overfitting we saw with the floor.
 

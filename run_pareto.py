@@ -7,9 +7,9 @@ run we:
 1. Take the Pareto front of all routers it evaluated on the training set.
 2. Measure the hypervolume of that front on train, and of the same routers on
    the test set.
-3. Pick one router from the front to actually use: the cheapest one whose
-   training pass rate is at least the floor plus the safety margin (the same
-   rule the single objective GA follows). Measure it on validation and test.
+3. Pick one router from the front to actually use: the one with the best
+   training fitness, using the same fitness function as the GA (floor plus
+   the safety margin). Measure it on validation and test.
 
 Random search gets the same number of evaluations as NSGA-II. Results go to
 results/pareto_runs.csv and results/pareto_fronts_seed1.csv.
@@ -21,7 +21,7 @@ import pandas as pd
 import config
 from routing.data import load_problems, make_splits
 from routing.fitness import Reference, best_single_model, evaluate_router
-from routing.pareto import cheapest_above, hypervolume, pareto_front
+from routing.pareto import best_by_fitness, hypervolume, pareto_front
 from routing.policy import describe, make_thresholds
 from routing.search import run_nsga2, run_random_search
 
@@ -35,7 +35,7 @@ def main():
     val_ref = Reference(val, best)
     test_ref = Reference(test, best)
     thresholds = make_thresholds(train.features)
-    pick_floor = train_ref.floor + config.SAFETY_MARGIN
+    search_ref = Reference(train, best, config.SAFETY_MARGIN)
 
     run_rows = []
     front_rows = []
@@ -58,7 +58,7 @@ def main():
             row["train_hv"] = hypervolume(front, train_ref)
             row["test_hv"] = hypervolume(test_results, test_ref)
 
-            picked = cheapest_above(front, pick_floor)
+            picked = best_by_fitness(front, search_ref)
             row["router_genes"] = " ".join(str(int(g)) for g in picked["genes"])
             row["router"] = describe(picked["genes"], thresholds).replace("\n", " | ")
             for split, ref in [(train, train_ref), (val, val_ref), (test, test_ref)]:

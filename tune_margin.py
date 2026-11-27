@@ -1,7 +1,7 @@
 """Picks the safety margin for the pass rate floor.
 
 Without a margin, the best router of a run sits right at the floor on the
-training set, and on new problems it ends up under the floor about half the
+training set, and on new problems it ends up under the floor most of the
 time. So the search uses floor + margin instead.
 
 To pick the margin we use 5-fold cross validation on the training set only.

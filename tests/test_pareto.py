@@ -3,7 +3,7 @@ import pytest
 
 import config
 from routing.fitness import Reference
-from routing.pareto import cheapest_above, hypervolume, pareto_front
+from routing.pareto import best_by_fitness, hypervolume, pareto_front
 from routing.search import run_nsga2
 from tests.helpers import FakeSplit
 
@@ -32,10 +32,14 @@ def test_hypervolume_by_hand():
     assert hypervolume([result(0.1, 0.9), result(0.5, 0.8)], FakeReference()) == pytest.approx(expected)
 
 
-def test_cheapest_above():
+def test_best_by_fitness_uses_the_penalty():
+    ref = FakeReference()
+    ref.floor = 0.75
     results = [result(0.2, 0.70), result(0.5, 0.80), result(0.9, 0.85)]
-    assert cheapest_above(results, 0.75)["cost"] == 0.5
-    assert cheapest_above(results, 0.90) is None
+    # 0.2 is the cheapest but 0.05 under the floor, so the penalty makes it lose
+    assert best_by_fitness(results, ref)["cost"] == 0.5
+    ref.floor = 0.60
+    assert best_by_fitness(results, ref)["cost"] == 0.2
 
 
 def test_nsga2_runs_with_our_operators():

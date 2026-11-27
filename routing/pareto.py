@@ -3,6 +3,7 @@ import numpy as np
 from pymoo.indicators.hv import HV
 
 import config
+from routing.fitness import fitness_from_metrics
 
 
 def pareto_front(results):
@@ -34,11 +35,17 @@ def hypervolume(results, reference):
     return float(indicator(np.array(points)))
 
 
-def cheapest_above(results, floor):
-    """Cheapest router whose pass rate is at least floor (None if there isn't one)."""
+def best_by_fitness(results, reference):
+    """The router with the lowest fitness, using the same fitness function as the GA.
+
+    This is how we pick one router from a front to actually use. With the
+    search reference (floor plus margin) it follows the same rule as the GA.
+    """
     best = None
+    best_fitness = float("inf")
     for r in results:
-        if r["pass_rate"] >= floor:
-            if best is None or r["cost"] < best["cost"]:
-                best = r
+        fitness = fitness_from_metrics(r["pass_rate"], r["cost"], reference)
+        if fitness < best_fitness:
+            best_fitness = fitness
+            best = r
     return best

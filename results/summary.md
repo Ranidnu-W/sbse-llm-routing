@@ -73,11 +73,11 @@ Hypervolume reference point: cost 1.1 of GPT-5, pass rate 0.6. Higher hypervolum
 | Train hypervolume (higher is better) | 0.2162 | 0.2123 | 0.0000 | 1.00 | large |
 | Test hypervolume (higher is better) | 0.2050 | 0.2053 | 0.5201 | 0.45 | negligible |
 | Routers on the front | 71.0 | 61.5 | 0.0000 | 0.87 | large |
-| Picked router: test cost vs GPT-5 (lower is better) | 0.750 | 0.774 | 0.0237 | 0.33 | medium |
-| Picked router: test pass rate (higher is better) | 0.834 | 0.839 | 0.1670 | 0.40 | small |
-| Picked router: test fitness (lower is better) | 0.772 | 0.777 | 0.9411 | 0.49 | negligible |
+| Picked router: test cost vs GPT-5 (lower is better) | 0.753 | 0.771 | 0.2310 | 0.41 | small |
+| Picked router: test pass rate (higher is better) | 0.834 | 0.841 | 0.2067 | 0.41 | small |
+| Picked router: test fitness (lower is better) | 0.772 | 0.776 | 1.0000 | 0.50 | negligible |
 
-The picked router is the cheapest one on the training front with a training pass rate of at least the floor plus 0.025. Runs where it meets the test floor: NSGA-II 22/30, random search 27/30, single objective GA 22/30. Median test cost of the single objective GA: 0.734.
+The picked router is the one on the training front with the best training fitness, using the same fitness function as the GA (floor plus 0.025). Runs where it meets the test floor: NSGA-II 23/30, random search 27/30, single objective GA 22/30. Median test cost of the single objective GA: 0.734.
 
 ## Feature ablation (30 runs each)
 

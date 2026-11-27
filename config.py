@@ -40,7 +40,7 @@ PENALTY = 100        # penalty weight for every unit of pass rate below the floo
 POP_SIZE = 50
 N_GENERATIONS = 40
 CROSSOVER_PROB = 0.9
-MUTATION_PROB = 1.0  # every child gets one small change to one rule
+MUTATION_PROB = 1.0  # every child gets one small change (one gene of one rule, or the default model)
 N_RUNS = 30          # independent seeds per method
 
 # Safety margin. The search uses a floor that is a bit higher than the real one,

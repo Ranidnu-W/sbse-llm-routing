@@ -135,8 +135,8 @@ def pareto_section(pareto, runs):
                      f"| {result['p_value']:.4f} | {result['a12']:.2f} | {result['effect']} |")
     lines.append("")
     ga = runs[runs["method"] == "GA"]
-    lines.append(f"The picked router is the cheapest one on the training front with a training pass rate of at "
-                 f"least the floor plus {config.SAFETY_MARGIN}. Runs where it meets the test floor: "
+    lines.append(f"The picked router is the one on the training front with the best training fitness, using the "
+                 f"same fitness function as the GA (floor plus {config.SAFETY_MARGIN}). Runs where it meets the test floor: "
                  f"NSGA-II {int(ns['test_meets_floor'].sum())}/{len(ns)}, random search "
                  f"{int(rs['test_meets_floor'].sum())}/{len(rs)}, single objective GA "
                  f"{int(ga['test_meets_floor'].sum())}/{len(ga)}. Median test cost of the single objective GA: "
