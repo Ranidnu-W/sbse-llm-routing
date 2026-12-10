@@ -72,6 +72,7 @@ python run_ablation.py      # GA and NSGA-II with fewer features and with shuffl
 python analyze_results.py   # tables, tests and plots in results/
 pytest                      # unit tests
 
+python demo_search.py               # live demo: one GA run, printed generation by generation (a few seconds)
 python route_prompt.py problem.txt   # demo: which model would the final router pick for this problem?
 ```
 
@@ -86,6 +87,7 @@ tune_margin.py       picks the safety margin for the floor (cross validation on 
 run_experiments.py   runs the main experiment and saves CSVs to results/
 run_pareto.py        two objective experiment (NSGA-II vs random search)
 run_ablation.py      feature ablation
+demo_search.py       live demo of one GA run and one random search run
 route_prompt.py      demo that routes a new problem with the final router
 analyze_results.py   summary tables, statistics and plots
 routing/

@@ -78,7 +78,8 @@ def best_so_far(log):
     return curve
 
 
-def run_ga(train, thresholds, reference, seed):
+def run_ga(train, thresholds, reference, seed, callback=None):
+    """callback is an optional pymoo Callback that is called after every generation (used by demo_search.py)."""
     problem = RoutingProblem(train, thresholds, reference)
     algorithm = GA(
         pop_size=config.POP_SIZE,
@@ -89,7 +90,12 @@ def run_ga(train, thresholds, reference, seed):
     )
 
     start = time.time()
-    res = minimize(problem, algorithm, ("n_gen", config.N_GENERATIONS), seed=seed, verbose=False)
+    # pymoo calls the callback without checking it, so only pass it when there is one
+    if callback is None:
+        res = minimize(problem, algorithm, ("n_gen", config.N_GENERATIONS), seed=seed, verbose=False)
+    else:
+        res = minimize(problem, algorithm, ("n_gen", config.N_GENERATIONS), seed=seed, verbose=False,
+                       callback=callback)
     runtime = time.time() - start
 
     output = {}
