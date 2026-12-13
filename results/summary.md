@@ -91,6 +91,37 @@ Same GA (with the margin) and NSGA-II, but the router can only use some features
 | all 7 features | 0.734 | 0.829 | 22/30 | 0.2162 | 0.2050 | - | - |
 | all 7, shuffled (control) | 0.816 | 0.820 | 22/30 | 0.2143 | 0.1912 | 0.0000 | 0.04 |
 
+## Parameter tuning
+
+Made by tune_params.py on the training and validation sets with the tuning seeds (20 runs per setting, safety margin on). The p-value (Mann-Whitney U) and A12 compare the best train fitness with the setting in config.py. Lower fitness is better, so A12 below 0.5 means the other setting did better.
+
+| Part | Population x generations | Crossover prob | Mutation prob | Evaluations | Best train fitness, mean (median) | Validation fitness, mean (median) | Runs meeting val floor | p-value vs ours | A12 vs ours |
+|---|---|---|---|---|---|---|---|---|---|
+| budget split | 20 x 100 | 0.9 | 1.0 | 2000 | 0.747 (0.751) | 0.782 (0.786) | 19/20 | 0.829 | 0.52 |
+| budget split | 25 x 80 | 0.9 | 1.0 | 2000 | 0.758 (0.753) | 0.770 (0.780) | 20/20 | 0.330 | 0.59 |
+| budget split | 50 x 40 | 0.9 | 1.0 | 2000 | 0.746 (0.737) | 0.751 (0.747) | 20/20 | (ours) | - |
+| budget split | 100 x 20 | 0.9 | 1.0 | 2000 | 0.740 (0.743) | 0.782 (0.745) | 18/20 | 0.695 | 0.46 |
+| operator probabilities | 50 x 40 | 0.6 | 0.2 | 2000 | 0.751 (0.762) | 0.757 (0.769) | 20/20 | 0.579 | 0.55 |
+| operator probabilities | 50 x 40 | 0.6 | 0.5 | 2000 | 0.738 (0.739) | 0.766 (0.772) | 19/20 | 0.507 | 0.44 |
+| operator probabilities | 50 x 40 | 0.6 | 1.0 | 2000 | 0.733 (0.737) | 0.741 (0.735) | 20/20 | 0.304 | 0.40 |
+| operator probabilities | 50 x 40 | 0.8 | 0.2 | 2000 | 0.750 (0.745) | 0.765 (0.766) | 20/20 | 0.626 | 0.55 |
+| operator probabilities | 50 x 40 | 0.8 | 0.5 | 2000 | 0.736 (0.737) | 0.779 (0.771) | 18/20 | 0.433 | 0.43 |
+| operator probabilities | 50 x 40 | 0.8 | 1.0 | 2000 | 0.737 (0.731) | 0.756 (0.765) | 20/20 | 0.543 | 0.44 |
+| operator probabilities | 50 x 40 | 0.9 | 0.2 | 2000 | 0.753 (0.759) | 0.796 (0.798) | 20/20 | 0.457 | 0.57 |
+| operator probabilities | 50 x 40 | 0.9 | 0.5 | 2000 | 0.743 (0.743) | 0.770 (0.760) | 20/20 | 0.776 | 0.47 |
+| operator probabilities | 50 x 40 | 0.9 | 1.0 | 2000 | 0.746 (0.737) | 0.751 (0.747) | 20/20 | (ours) | - |
+| operator probabilities | 50 x 40 | 1.0 | 0.2 | 2000 | 0.741 (0.741) | 0.756 (0.764) | 20/20 | 0.675 | 0.46 |
+| operator probabilities | 50 x 40 | 1.0 | 0.5 | 2000 | 0.742 (0.744) | 0.778 (0.771) | 20/20 | 0.829 | 0.48 |
+| operator probabilities | 50 x 40 | 1.0 | 1.0 | 2000 | 0.752 (0.747) | 0.773 (0.780) | 20/20 | 0.617 | 0.55 |
+
+## Fitness landscape
+
+Made by landscape.py, on the training set with the search floor (floor + 0.025).
+
+- Random routers (10000): 20.9% meet the floor, 73.7% have fitness above 2 (big penalty), median fitness 5.111.
+- Changing one gene of a GA best router (2100 neighbours of the 30 GA bests): 29.4% neutral (same fitness), 0.6% better, 70.0% worse.
+- The 30 GA runs end on 30 different routers, with best train fitness from 0.696 to 0.809.
+
 ## Final routers (best validation fitness out of all runs)
 
 GA router (seed 4, validation fitness 0.676, test pass rate 0.839, test cost 0.732 of GPT-5)

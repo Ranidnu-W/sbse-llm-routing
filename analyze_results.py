@@ -15,6 +15,7 @@ from routing.data import load_problems, make_splits
 from routing.fitness import Reference, best_single_model
 from routing.policy import describe, make_thresholds, route
 from routing.stats import bootstrap_difference, compare
+from tune_params import tuning_table
 
 GA_COLOR = "#2a78d6"
 RS_COLOR = "#eb6834"
@@ -334,6 +335,22 @@ def plot_pareto_fronts(fronts, base):
     plt.close(fig)
 
 
+def landscape_section(random_df, neighbours, runs):
+    ga = runs[runs["method"] == "GA"]
+    shares = neighbours["change"].value_counts(normalize=True)
+    lines = []
+    lines.append(f"Made by landscape.py, on the training set with the search floor (floor + {config.SAFETY_MARGIN}).\n")
+    lines.append(f"- Random routers ({len(random_df)}): {random_df['meets_floor'].mean():.1%} meet the floor, "
+                 f"{(random_df['fitness'] > 2).mean():.1%} have fitness above 2 (big penalty), "
+                 f"median fitness {random_df['fitness'].median():.3f}.")
+    lines.append(f"- Changing one gene of a GA best router ({len(neighbours)} neighbours of the {len(ga)} GA bests): "
+                 f"{shares.get('neutral', 0):.1%} neutral (same fitness), {shares.get('better', 0):.1%} better, "
+                 f"{shares.get('worse', 0):.1%} worse.")
+    lines.append(f"- The {len(ga)} GA runs end on {ga['router_genes'].nunique()} different routers, "
+                 f"with best train fitness from {ga['best_train_fitness'].min():.3f} to {ga['best_train_fitness'].max():.3f}.")
+    return "\n".join(lines)
+
+
 def main():
     all_runs = pd.read_csv(out_path("runs.csv"))
     runs = all_runs[all_runs["margin"] == config.SAFETY_MARGIN]
@@ -372,6 +389,15 @@ def main():
     text.append(pareto_section(pareto, runs) + "\n")
     text.append(f"## Feature ablation ({config.N_RUNS} runs each)\n")
     text.append(ablation_section(pd.read_csv(out_path("ablation.csv"))) + "\n")
+    text.append("## Parameter tuning\n")
+    text.append("Made by tune_params.py on the training and validation sets with the tuning seeds "
+                f"({len(config.PARAM_TUNING_SEEDS)} runs per setting, safety margin on). The p-value (Mann-Whitney U) "
+                "and A12 compare the best train fitness with the setting in config.py. "
+                "Lower fitness is better, so A12 below 0.5 means the other setting did better.\n")
+    text.append(tuning_table(pd.read_csv(out_path("param_tuning.csv"))) + "\n")
+    text.append("## Fitness landscape\n")
+    text.append(landscape_section(pd.read_csv(out_path("landscape_random.csv")),
+                                  pd.read_csv(out_path("landscape.csv")), runs) + "\n")
     text.append("## Final routers (best validation fitness out of all runs)\n")
     text.append(final_router_section(runs, test, thresholds) + "\n")
 
