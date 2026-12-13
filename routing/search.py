@@ -78,23 +78,36 @@ def best_so_far(log):
     return curve
 
 
-def run_ga(train, thresholds, reference, seed, callback=None):
-    """callback is an optional pymoo Callback that is called after every generation (used by demo_search.py)."""
+def run_ga(train, thresholds, reference, seed, callback=None, pop_size=None, n_generations=None,
+           crossover_prob=None, mutation_prob=None):
+    """callback is an optional pymoo Callback that is called after every generation (used by demo_search.py).
+
+    The GA settings come from config.py unless they are given here (only tune_params.py does that).
+    """
+    if pop_size is None:
+        pop_size = config.POP_SIZE
+    if n_generations is None:
+        n_generations = config.N_GENERATIONS
+    if crossover_prob is None:
+        crossover_prob = config.CROSSOVER_PROB
+    if mutation_prob is None:
+        mutation_prob = config.MUTATION_PROB
+
     problem = RoutingProblem(train, thresholds, reference)
     algorithm = GA(
-        pop_size=config.POP_SIZE,
+        pop_size=pop_size,
         sampling=RouterSampling(),
-        crossover=MiddleCrossover(prob=config.CROSSOVER_PROB),
-        mutation=OneRuleMutation(prob=config.MUTATION_PROB),
+        crossover=MiddleCrossover(prob=crossover_prob),
+        mutation=OneRuleMutation(prob=mutation_prob),
         eliminate_duplicates=True,
     )
 
     start = time.time()
     # pymoo calls the callback without checking it, so only pass it when there is one
     if callback is None:
-        res = minimize(problem, algorithm, ("n_gen", config.N_GENERATIONS), seed=seed, verbose=False)
+        res = minimize(problem, algorithm, ("n_gen", n_generations), seed=seed, verbose=False)
     else:
-        res = minimize(problem, algorithm, ("n_gen", config.N_GENERATIONS), seed=seed, verbose=False,
+        res = minimize(problem, algorithm, ("n_gen", n_generations), seed=seed, verbose=False,
                        callback=callback)
     runtime = time.time() - start
 

@@ -46,3 +46,13 @@ def test_same_seed_gives_same_result():
     r2 = run_random_search(split, thresholds, ref, seed=5, n_evals=300)
     assert r1["curve"] == r2["curve"]
     assert r1["n_evals"] == 300
+
+
+def test_ga_settings_can_be_changed():
+    # tune_params.py changes the population size and generations, the budget should follow
+    split = toy_problem()
+    thresholds = make_thresholds(split.features)
+    ref = Reference(split, 2)
+    out = run_ga(split, thresholds, ref, seed=3, pop_size=10, n_generations=5,
+                 crossover_prob=0.6, mutation_prob=0.5)
+    assert out["n_evals"] == 50

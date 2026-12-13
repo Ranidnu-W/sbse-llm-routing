@@ -52,6 +52,10 @@ N_FOLDS = 5
 TUNING_SEEDS = list(range(1001, 1011))  # different from the seeds of the final runs
 SAFETY_MARGIN = 0.025
 
+# Seeds for tune_params.py (GA population size, generations and operator
+# probabilities). Also different from the seeds of the final runs.
+PARAM_TUNING_SEEDS = list(range(1001, 1021))
+
 # Two objective version (NSGA-II). Objectives are cost relative to GPT-5 (lower
 # is better) and pass rate (higher is better), with no floor during the search.
 # Hypervolume is measured from this reference point (a router has to be cheaper
