@@ -41,7 +41,11 @@ During the search the floor is raised by a small safety margin (0.025, so the se
 
 ### Operators
 
-We use one-point crossover that cuts the rule list in the middle, and a mutation that changes one part of one rule. We use [pymoo](https://pymoo.org/)'s GA (tournament selection, elitist survival) with our own sampling, crossover and mutation. Population is 50 for 40 generations (2,000 evaluations). Random search gets the same 2,000 evaluations.
+We use one-point crossover that cuts the rule list in the middle, and a mutation that changes one part of one rule. We use [pymoo](https://pymoo.org/)'s GA (tournament selection, elitist survival) with our own sampling, crossover and mutation. Population is 50 for 40 generations (2,000 evaluations), crossover probability 0.9 and every child gets mutated. Random search gets the same 2,000 evaluations.
+
+### Parameter tuning
+
+`tune_params.py` tries 4 ways to split the 2,000 evaluations (population 20, 25, 50 or 100) and 12 combinations of crossover probability (0.6, 0.8, 0.9, 1.0) and mutation probability (0.2, 0.5, 1.0), with 20 tuning seeds each (1001 to 1020, not the seeds of the final runs) on the training and validation sets only. None of them was significantly different from our setting on training fitness (all p > 0.3), and ours had one of the best validation fitness values with all 20 runs meeting the validation floor, so we kept it. The table is in `results/summary.md`.
 
 ### Experiment
 
@@ -57,6 +61,8 @@ To see how much the prompt features matter, we rerun the GA and NSGA-II while on
 
 ## Running it
 
+We used Python 3.14 with the versions in `requirements.txt`.
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -66,17 +72,59 @@ pip install -r requirements.txt
 python prepare_data.py      # makes data/processed/problems.csv from the raw files
 
 python tune_margin.py       # picks the safety margin with cross validation (about 1.5 minutes)
+python tune_params.py       # tuning runs for population size and operator probabilities (under a minute)
 python run_experiments.py   # baselines, then 30 GA and 30 random search runs with and without the margin
 python run_pareto.py        # 30 NSGA-II and 30 random search runs with two objectives
 python run_ablation.py      # GA and NSGA-II with fewer features and with shuffled features
+python landscape.py         # fitness landscape numbers (needs results/runs.csv)
 python analyze_results.py   # tables, tests and plots in results/
 pytest                      # unit tests
 
 python demo_search.py               # live demo: one GA run, printed generation by generation (a few seconds)
+python demo_search.py --seed 7      # same demo with another seed
 python route_prompt.py problem.txt   # demo: which model would the final router pick for this problem?
 ```
 
 `data/processed/problems.csv` is already in the repo, so you can skip the download.
+
+### Reproducing the experiments
+
+Run the commands above in that order. Every random part has a fixed seed, so the CSV files in `results/` should come out the same (only the `runtime_s` column changes from machine to machine):
+
+- train / validation / test split: `SPLIT_SEED = 42`
+- final GA, random search and NSGA-II runs: seeds 1 to 30
+- safety margin tuning: seeds 1001 to 1010, parameter tuning: seeds 1001 to 1020
+- random routers in `landscape.py` and the bootstrap: seed 0
+
+### Changing parameters
+
+Every setting is in `config.py`. The ones you would most likely change:
+
+| Setting | What it does | Ours |
+|---|---|---|
+| `MODELS` | which models the router can pick from (folder names in LLMRouterBench) | V3, R1, GPT-5 |
+| `QUALITY_DROP` | how far below the best model the pass rate is allowed to go | 0.05 |
+| `PENALTY` | penalty weight for going under the floor | 100 |
+| `N_RULES` | number of rules in a router | 4 |
+| `POP_SIZE`, `N_GENERATIONS` | GA population and generations (budget = both multiplied) | 50, 40 |
+| `CROSSOVER_PROB`, `MUTATION_PROB` | operator probabilities | 0.9, 1.0 |
+| `N_RUNS` | independent runs per method | 30 |
+| `SAFETY_MARGIN` | how much the floor is raised during the search | 0.025 |
+
+After changing something, rerun the scripts from `run_experiments.py` down. Random search always gets the same number of evaluations as the GA, so you don't have to change it separately.
+
+### Output logs and charts
+
+Everything ends up in `results/`. The scripts also print progress to the terminal while they run.
+
+- `summary.md`: all tables and statistical tests (start here)
+- `runs.csv`: one row per GA / random search run (seed, best router, train / val / test pass rate, cost, fitness, runtime)
+- `curves.csv`: best fitness so far, every 10 evaluations, for every run
+- `baselines.csv`, `pareto_runs.csv`, `ablation.csv`, `margin_tuning.csv`, `param_tuning.csv`, `landscape.csv`: raw results of the other experiments
+- `convergence.png`: best fitness against evaluations (median and spread over 30 runs)
+- `train_tradeoff.png`: cost vs pass rate of every router evaluated in seed 1
+- `test_results.png`: test cost and pass rate of the best router of each run, with and without the margin
+- `pareto_fronts.png`: NSGA-II and random search fronts for seed 1
 
 ## Files
 
@@ -84,6 +132,8 @@ python route_prompt.py problem.txt   # demo: which model would the final router 
 config.py            all settings (models, features, fitness, GA budget, seeds)
 prepare_data.py      builds the processed table from the raw benchmark files
 tune_margin.py       picks the safety margin for the floor (cross validation on train)
+tune_params.py       tuning runs for population size, generations and operator probabilities
+landscape.py         fitness landscape numbers (random routers and neighbours of the GA bests)
 run_experiments.py   runs the main experiment and saves CSVs to results/
 run_pareto.py        two objective experiment (NSGA-II vs random search)
 run_ablation.py      feature ablation
@@ -103,7 +153,7 @@ tests/               unit tests
 results/             experiment output (summary.md has the tables)
 ```
 
-## Results so far
+## Results
 
 See `results/summary.md` for the full tables.
 
