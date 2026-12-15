@@ -63,6 +63,21 @@ A12 is the chance that a GA run has a higher value than a random search run. For
 | Test cost vs GPT-5 (lower is better) | 0.734 | 0.771 | 0.0061 | 0.29 | medium |
 | Test pass rate (higher is better) | 0.829 | 0.841 | 0.0076 | 0.30 | medium |
 | Test fitness (lower is better) | 0.762 | 0.776 | 0.4035 | 0.44 | small |
+| Runtime per run in seconds (lower is faster) | 0.148 | 0.087 | 0.0000 | 1.00 | large |
+
+## Statistical tests without the margin
+
+Same tests for the runs with no safety margin (search floor = real floor). Best train fitness here uses the real floor, so it can't be compared with the table above.
+
+| Measure | GA median | RS median | p-value (Mann-Whitney U) | A12 (GA > RS) | Effect |
+|---|---|---|---|---|---|
+| Best train fitness (lower is better) | 0.565 | 0.589 | 0.0000 | 0.15 | large |
+| Train fitness after 500 evals (lower is better) | 0.597 | 0.597 | 0.3327 | 0.43 | small |
+| Validation fitness (lower is better) | 0.622 | 0.661 | 0.5893 | 0.46 | negligible |
+| Test cost vs GPT-5 (lower is better) | 0.601 | 0.615 | 0.0138 | 0.31 | medium |
+| Test pass rate (higher is better) | 0.806 | 0.801 | 0.6491 | 0.53 | negligible |
+| Test fitness (lower is better) | 1.762 | 2.255 | 0.5791 | 0.46 | negligible |
+| Runtime per run in seconds (lower is faster) | 0.151 | 0.087 | 0.0000 | 1.00 | large |
 
 ## Two objectives: NSGA-II vs random search (30 runs each)
 
@@ -148,3 +163,15 @@ Bootstrap (2000 resamples of the test problems), 95% intervals:
 | GA minus Random search | 0.00046 [-0.00103, 0.00213] | +0.005 [-0.009, +0.024] |
 | GA minus always GPT-5 | -0.01425 [-0.02192, -0.00721] | -0.028 [-0.057, +0.000] |
 | Random search minus always GPT-5 | -0.01470 [-0.02225, -0.00763] | -0.033 [-0.066, +0.000] |
+
+## Problems with starter code
+
+LeetCode style problems come with starter code ("class Solution"). This explains the first rule of the GA router, which sends them to GPT-5.
+
+444 of 1055 problems (42.1%) have starter code.
+
+| Model | Pass rate with starter code | Avg. cost with (USD) | Pass rate without | Avg. cost without (USD) |
+|---|---|---|---|---|
+| DeepSeek-V3 | 0.712 | 0.0012 | 0.633 | 0.0016 |
+| DeepSeek-R1 | 0.867 | 0.0266 | 0.753 | 0.0306 |
+| GPT-5 | 0.937 | 0.0369 | 0.812 | 0.0631 |

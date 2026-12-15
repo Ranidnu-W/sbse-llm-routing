@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 import config
-from routing.data import load_problems, make_splits
+from routing.data import load_problems, make_splits, score_and_cost_arrays
 from routing.fitness import Reference, best_single_model
 from routing.policy import describe, make_thresholds, route
 from routing.stats import bootstrap_difference, compare
@@ -56,6 +56,7 @@ def stats_table(runs):
         ("test_cost_vs_best", "Test cost vs GPT-5 (lower is better)"),
         ("test_pass_rate", "Test pass rate (higher is better)"),
         ("test_fitness", "Test fitness (lower is better)"),
+        ("runtime_s", "Runtime per run in seconds (lower is faster)"),
     ]
     lines = ["| Measure | GA median | RS median | p-value (Mann-Whitney U) | A12 (GA > RS) | Effect |",
              "|---|---|---|---|---|---|"]
@@ -335,6 +336,19 @@ def plot_pareto_fronts(fronts, base):
     plt.close(fig)
 
 
+def starter_code_table(df):
+    """Pass rate and average cost of each model on problems with and without starter code (all problems)."""
+    scores, costs = score_and_cost_arrays(df)
+    has_code = df["has_starter_code"].values == 1
+    lines = [f"{has_code.sum()} of {len(df)} problems ({has_code.mean():.1%}) have starter code.\n",
+             "| Model | Pass rate with starter code | Avg. cost with (USD) | Pass rate without | Avg. cost without (USD) |",
+             "|---|---|---|---|---|"]
+    for j in range(len(config.MODELS)):
+        lines.append(f"| {config.MODEL_NAMES[j]} | {scores[has_code, j].mean():.3f} | {costs[has_code, j].mean():.4f} "
+                     f"| {scores[~has_code, j].mean():.3f} | {costs[~has_code, j].mean():.4f} |")
+    return "\n".join(lines)
+
+
 def landscape_section(random_df, neighbours, runs):
     ga = runs[runs["method"] == "GA"]
     shares = neighbours["change"].value_counts(normalize=True)
@@ -384,6 +398,10 @@ def main():
     text.append("A12 is the chance that a GA run has a higher value than a random search run. "
                 "For fitness and cost lower is better, so A12 below 0.5 favours the GA.\n")
     text.append(stats_table(runs) + "\n")
+    text.append("## Statistical tests without the margin\n")
+    text.append("Same tests for the runs with no safety margin (search floor = real floor). "
+                "Best train fitness here uses the real floor, so it can't be compared with the table above.\n")
+    text.append(stats_table(all_runs[all_runs["margin"] == 0.0]) + "\n")
     pareto = pd.read_csv(out_path("pareto_runs.csv"))
     text.append(f"## Two objectives: NSGA-II vs random search ({config.N_RUNS} runs each)\n")
     text.append(pareto_section(pareto, runs) + "\n")
@@ -400,6 +418,10 @@ def main():
                                   pd.read_csv(out_path("landscape.csv")), runs) + "\n")
     text.append("## Final routers (best validation fitness out of all runs)\n")
     text.append(final_router_section(runs, test, thresholds) + "\n")
+    text.append("## Problems with starter code\n")
+    text.append("LeetCode style problems come with starter code (\"class Solution\"). This explains the first rule "
+                "of the GA router, which sends them to GPT-5.\n")
+    text.append(starter_code_table(df) + "\n")
 
     with open(out_path("summary.md"), "w") as f:
         f.write("\n".join(text))
