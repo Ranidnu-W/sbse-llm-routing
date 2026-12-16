@@ -4,6 +4,12 @@ Final project for Search-Based Software Engineering (Prof. Saremi), by Deyon Wij
 
 When you use LLMs to write code you have to decide which model to send each prompt to. The strongest model passes the most problems but costs the most. A cheap model is fine for easy problems. We treat the choice of a *router* (a small set of rules that picks a model from the prompt) as a search problem and use a genetic algorithm to find routers that cost less than always using the best model while staying within 5 percentage points of its pass rate. We compare the GA against random search with the same number of fitness evaluations.
 
+## Report and slides
+
+- [`docs/report.pdf`](docs/report.pdf): final report
+- [`docs/slides.pdf`](docs/slides.pdf): final presentation slides
+- [`docs/demo_output.png`](docs/demo_output.png): output of the live search demo (`python demo_search.py --seed 4 --delay 0`, some generations left out)
+
 ## Data
 
 We use LiveCodeBench results from [LLMRouterBench](https://github.com/ynulihao/LLMRouterBench) (MIT license). It already has every model's answer to 1,055 LiveCodeBench problems, whether the answer passed the tests (pass@1, 0 or 1) and what it cost in USD. So we don't call any LLM APIs and we don't need an LLM judge. We use three models:
@@ -153,6 +159,7 @@ routing/
   stats.py           Mann-Whitney U, A12, bootstrap
 tests/               unit tests
 results/             experiment output (summary.md has the tables)
+docs/                final report, slides and the demo output picture
 ```
 
 ## Results
