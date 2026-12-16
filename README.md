@@ -77,6 +77,7 @@ python run_experiments.py   # baselines, then 30 GA and 30 random search runs wi
 python run_pareto.py        # 30 NSGA-II and 30 random search runs with two objectives
 python run_ablation.py      # GA and NSGA-II with fewer features and with shuffled features
 python landscape.py         # fitness landscape numbers (needs results/runs.csv)
+python penalty_sensitivity.py  # GA and random search with other penalty weights (under a minute)
 python analyze_results.py   # tables, tests and plots in results/
 pytest                      # unit tests
 
@@ -120,7 +121,7 @@ Everything ends up in `results/`. The scripts also print progress to the termina
 - `summary.md`: all tables and statistical tests (start here)
 - `runs.csv`: one row per GA / random search run (seed, best router, train / val / test pass rate, cost, fitness, runtime)
 - `curves.csv`: best fitness so far, every 10 evaluations, for every run
-- `baselines.csv`, `pareto_runs.csv`, `ablation.csv`, `margin_tuning.csv`, `param_tuning.csv`, `landscape.csv`: raw results of the other experiments
+- `baselines.csv`, `pareto_runs.csv`, `ablation.csv`, `margin_tuning.csv`, `param_tuning.csv`, `landscape.csv`, `penalty_sensitivity.csv`: raw results of the other experiments
 - `convergence.png`: best fitness against evaluations (median and spread over 30 runs)
 - `train_tradeoff.png`: cost vs pass rate of every router evaluated in seed 1
 - `test_results.png`: test cost and pass rate of the best router of each run, with and without the margin
@@ -134,6 +135,7 @@ prepare_data.py      builds the processed table from the raw benchmark files
 tune_margin.py       picks the safety margin for the floor (cross validation on train)
 tune_params.py       tuning runs for population size, generations and operator probabilities
 landscape.py         fitness landscape numbers (random routers and neighbours of the GA bests)
+penalty_sensitivity.py  reruns GA and random search with other penalty weights
 run_experiments.py   runs the main experiment and saves CSVs to results/
 run_pareto.py        two objective experiment (NSGA-II vs random search)
 run_ablation.py      feature ablation
@@ -164,5 +166,7 @@ With the margin, 22 of 30 GA runs and 27 of 30 random search runs meet the test 
 With two objectives, NSGA-II finds a better front than random search on the training set in all 30 runs (hypervolume, A12 = 1.0). On the test set the hypervolumes are the same (p = 0.52). The routers picked from the fronts (using the same fitness function as the GA) are not significantly different on test either (cost 0.753 vs 0.771 of GPT-5, p = 0.23). So in both versions the search clearly wins on the problems it was trained on, but most of that advantage does not carry over to new problems.
 
 The ablation shows the features do help: the test hypervolume goes up with more features (no features 0.146, length only 0.196, length and biggest number 0.198, all 7 features 0.205), and every smaller set is significantly worse than all 7. With shuffled features the training hypervolume is almost as good as with the real ones (0.214 vs 0.216), but the test hypervolume is the lowest of all the settings that can mix models (0.191). That is the search fitting noise in the training problems, which is the same overfitting we saw with the floor.
+
+The penalty weight of 100 is not a fragile choice. With any weight from 10 to 1000 the GA's test fitness is not significantly different from ours (all p > 0.2), and 1000 works like a hard constraint. For random search only a weight of 10 was a bit different (slightly better on test, p = 0.03). Only very small weights (1 or 3) break it, because then the search gives up the pass rate to save cost and no run meets the floor.
 
 The oracle shows that much bigger savings are possible with these three models, so the limit is how much the simple prompt features can tell us about difficulty.

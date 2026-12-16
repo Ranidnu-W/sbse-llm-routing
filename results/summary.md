@@ -129,6 +129,27 @@ Made by tune_params.py on the training and validation sets with the tuning seeds
 | operator probabilities | 50 x 40 | 1.0 | 0.5 | 2000 | 0.742 (0.744) | 0.778 (0.771) | 20/20 | 0.829 | 0.48 |
 | operator probabilities | 50 x 40 | 1.0 | 1.0 | 2000 | 0.752 (0.747) | 0.773 (0.780) | 20/20 | 0.617 | 0.55 |
 
+## Penalty weight sensitivity
+
+Made by penalty_sensitivity.py. The GA and random search are rerun with other penalty weights (same seeds 1-30, same budget, safety margin on). Only the search uses the other weight. The routers are measured on test with the normal fitness (penalty 100), so the rows can be compared. Values are medians over the runs. The p-value (Mann-Whitney U) and A12 compare the test fitness with penalty 100 for the same method.
+
+| Penalty weight | Method | Test cost (vs GPT-5) | Test pass rate | Runs meeting val floor | Runs meeting test floor | Test fitness (penalty 100) | p-value vs ours | A12 vs ours |
+|---|---|---|---|---|---|---|---|---|
+| 1 | GA | 0.030 | 0.664 | 0/30 | 0/30 | 15.408 | 0.0000 | 1.00 |
+| 1 | Random search | 0.029 | 0.664 | 0/30 | 0/30 | 15.408 | 0.0000 | 1.00 |
+| 3 | GA | 0.177 | 0.692 | 0/30 | 0/30 | 12.709 | 0.0000 | 1.00 |
+| 3 | Random search | 0.172 | 0.704 | 0/30 | 0/30 | 11.552 | 0.0000 | 1.00 |
+| 10 | GA | 0.705 | 0.827 | 27/30 | 18/30 | 0.768 | 0.8015 | 0.52 |
+| 10 | Random search | 0.728 | 0.832 | 27/30 | 24/30 | 0.754 | 0.0276 | 0.33 |
+| 30 | GA | 0.723 | 0.829 | 29/30 | 24/30 | 0.741 | 0.2707 | 0.42 |
+| 30 | Random search | 0.757 | 0.834 | 29/30 | 27/30 | 0.765 | 0.1411 | 0.39 |
+| 100 | GA | 0.734 | 0.829 | 30/30 | 22/30 | 0.762 | (ours) | - |
+| 100 | Random search | 0.771 | 0.841 | 30/30 | 27/30 | 0.776 | (ours) | - |
+| 300 | GA | 0.771 | 0.836 | 30/30 | 24/30 | 0.786 | 0.2009 | 0.60 |
+| 300 | Random search | 0.774 | 0.839 | 30/30 | 27/30 | 0.777 | 0.8072 | 0.52 |
+| 1000 | GA | 0.758 | 0.839 | 30/30 | 25/30 | 0.769 | 0.7618 | 0.52 |
+| 1000 | Random search | 0.774 | 0.839 | 30/30 | 27/30 | 0.777 | 0.8072 | 0.52 |
+
 ## Fitness landscape
 
 Made by landscape.py, on the training set with the search floor (floor + 0.025).

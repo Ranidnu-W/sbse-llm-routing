@@ -10,6 +10,7 @@ from tests.helpers import FakeSplit
 
 class FakeReference:
     cost = 1.0
+    penalty = config.PENALTY
 
 
 def result(cost, pass_rate):

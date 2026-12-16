@@ -16,6 +16,7 @@ from routing.fitness import Reference, best_single_model
 from routing.policy import describe, make_thresholds, route
 from routing.stats import bootstrap_difference, compare
 from tune_params import tuning_table
+from penalty_sensitivity import penalty_table
 
 GA_COLOR = "#2a78d6"
 RS_COLOR = "#eb6834"
@@ -413,6 +414,13 @@ def main():
                 "and A12 compare the best train fitness with the setting in config.py. "
                 "Lower fitness is better, so A12 below 0.5 means the other setting did better.\n")
     text.append(tuning_table(pd.read_csv(out_path("param_tuning.csv"))) + "\n")
+    text.append("## Penalty weight sensitivity\n")
+    text.append(f"Made by penalty_sensitivity.py. The GA and random search are rerun with other penalty weights "
+                f"(same seeds 1-{config.N_RUNS}, same budget, safety margin on). Only the search uses the other "
+                f"weight. The routers are measured on test with the normal fitness (penalty {config.PENALTY}), "
+                "so the rows can be compared. Values are medians over the runs. The p-value (Mann-Whitney U) and "
+                f"A12 compare the test fitness with penalty {config.PENALTY} for the same method.\n")
+    text.append(penalty_table(pd.read_csv(out_path("penalty_sensitivity.csv"))) + "\n")
     text.append("## Fitness landscape\n")
     text.append(landscape_section(pd.read_csv(out_path("landscape_random.csv")),
                                   pd.read_csv(out_path("landscape.csv")), runs) + "\n")

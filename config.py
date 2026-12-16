@@ -35,6 +35,7 @@ N_THRESHOLDS = 9    # thresholds are the 10%, 20%, ... 90% quantiles of each fea
 # Fitness settings
 QUALITY_DROP = 0.05  # allowed pass rate drop below the best single model (5 percentage points)
 PENALTY = 100        # penalty weight for every unit of pass rate below the floor
+PENALTY_CHOICES = [1, 3, 10, 30, 100, 300, 1000]  # other weights tried in penalty_sensitivity.py
 
 # Search settings. GA and random search get the same number of fitness evaluations.
 POP_SIZE = 50

@@ -33,6 +33,17 @@ def test_fitness_without_and_with_penalty():
     assert fitness_from_metrics(0.75, 0.1, ref) == pytest.approx(expected)
 
 
+def test_penalty_weight_can_be_changed():
+    # default weight comes from config.py
+    assert Reference(SPLIT, 2).penalty == config.PENALTY
+
+    # pass rate 0.75 is 0.20 under the floor, cost 0.1 is 0.05 of the best model
+    ref = Reference(SPLIT, 2, penalty=10)
+    assert fitness_from_metrics(0.75, 0.1, ref) == pytest.approx(0.05 + 10 * 0.20)
+    # meeting the floor is not affected by the weight
+    assert fitness_from_metrics(1.0, 1.0, ref) == pytest.approx(0.5)
+
+
 def test_margin_raises_the_floor():
     ref = Reference(SPLIT, 2, margin=0.02)
     assert ref.floor == pytest.approx(0.97)

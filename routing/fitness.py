@@ -35,13 +35,19 @@ class Reference:
 
     margin raises the floor a bit. It is only used during the search (see
     SAFETY_MARGIN in config.py). Results are always reported with margin 0.
+
+    penalty is the penalty weight. It is config.PENALTY unless it is given
+    (only penalty_sensitivity.py changes it).
     """
 
-    def __init__(self, split, best_model, margin=0.0):
+    def __init__(self, split, best_model, margin=0.0, penalty=None):
         self.best_model = best_model
         self.pass_rate = split.scores[:, best_model].mean()
         self.cost = split.costs[:, best_model].mean()
         self.floor = self.pass_rate - config.QUALITY_DROP + margin
+        if penalty is None:
+            penalty = config.PENALTY
+        self.penalty = penalty
 
 
 def best_single_model(train_split):
@@ -59,7 +65,7 @@ def best_single_model(train_split):
 
 def fitness_from_metrics(pass_rate, mean_cost, reference):
     violation = max(0.0, reference.floor - pass_rate)
-    return mean_cost / reference.cost + config.PENALTY * violation
+    return mean_cost / reference.cost + reference.penalty * violation
 
 
 def evaluate_router(genes, split, thresholds, reference):
